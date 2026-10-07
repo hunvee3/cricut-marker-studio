@@ -1,73 +1,72 @@
-# React + TypeScript + Vite
+# Cricut Marker Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/registration PDF onto a main document, align and cut regions interactively, then generate a final PDF with optional home-printer compensation.
 
-Currently, two official plugins are available:
+**Repository:** [hunvee3/cricut-marker-studio](https://github.com/hunvee3/cricut-marker-studio)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+### Markers workspace
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Main + marker PDF upload** — Load a base document and a marker/overlay PDF in the browser (no server upload).
+- **Interactive overlay preview** — Page 1 composite for alignment; arrow keys nudge the marker by 1 PDF point.
+- **Top-left crop on generate** — Oversized marker pages are cropped to the destination page size (not scaled), then overlaid.
+- **Enable cut** — Draw rectangles on the preview; Generate removes marker content inside those regions as clear holes (main page shows through).
+- **Printer compensation** — Per odd/even page: offset (mm), rotation (° about top center), and skew (mm). Applied only to the final PDF; overflow is clipped. Optional and cleared independently of marker alignment.
+- **Generate** — Builds the full multi-page result and opens it in a new browser tab.
 
-## Expanding the ESLint configuration
+### Booklet workspace
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Placeholder tab reserved for a future booklet workflow.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Tech stack
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+| Area | Choice |
+|------|--------|
+| UI | React 19, TypeScript, Vite 7, MUI 7 |
+| State | Jotai |
+| PDF | pdf-lib (compose/export), pdf.js (preview rasters) |
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+All processing runs locally in the browser.
+
+## Getting started
+
+**Requirements:** Node.js 18+
+
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open the URL printed by Vite (typically `http://localhost:5173`).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Script | Description |
+|--------|-------------|
+| `npm run dev` | Development server with HMR |
+| `npm run build` | Typecheck and production build |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | ESLint |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Typical workflow
+
+1. Open the **Markers** tab.
+2. Upload the main PDF and the marker PDF.
+3. Align the marker in the overlay preview (arrow keys).
+4. Optionally enable cut and draw regions; set printer compensation for duplex/home printers.
+5. Click **Generate overlay** and review the PDF in the new tab.
+
+## Project layout
+
+```text
+src/
+├── components/     # UI (settings, preview, workspaces)
+├── helpers/        # PDF crop, generate, cuts, printer transforms
+├── store/atoms/    # Jotai state
+└── theme/          # Visual accents and shared card styles
+specs/              # Feature specs (Specify / Spec Kit)
+docs/               # Extended feature notes
 ```
+
+## License
+
+Private project (`package.json` marks the package as private). Add an explicit license file if you publish or distribute the code.
