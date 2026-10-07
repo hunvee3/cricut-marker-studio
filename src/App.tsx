@@ -51,12 +51,23 @@ function App() {
 					},
 				}}
 			>
-				<Typography variant="h4" component="h1" sx={{ color: accents.main.accent, mb: 1.5 }}>
+				<Typography
+					variant="h4"
+					component="h1"
+					sx={{
+						color: accents.main.accent,
+						mb: 1.5,
+						fontSize: { xs: '1.5rem', sm: '2.125rem' },
+						lineHeight: 1.2,
+					}}
+				>
 					Cricut Marker Studio
 				</Typography>
 				<Tabs
 					value={tab}
 					onChange={(_, next: WorkspaceTab) => setTab(next)}
+					variant="scrollable"
+					allowScrollButtonsMobile
 					sx={{
 						minHeight: 42,
 						'& .MuiTabs-indicator': {
@@ -68,7 +79,7 @@ function App() {
 							textTransform: 'none',
 							fontWeight: 650,
 							minHeight: 42,
-							px: 2,
+							px: { xs: 1.5, sm: 2 },
 							color: 'text.secondary',
 							'&.Mui-selected': { color: accents.main.accent },
 						},
@@ -80,9 +91,11 @@ function App() {
 			</Box>
 			<Box
 				sx={{
-					p: { xs: 2, md: 4 },
+					p: { xs: 1.5, sm: 2, md: 4 },
 					maxWidth: 1180,
+					width: '100%',
 					mx: 'auto',
+					boxSizing: 'border-box',
 				}}
 			>
 				{tab === 'markers' ? <MarkersWorkspace /> : <BookletWorkspace />}

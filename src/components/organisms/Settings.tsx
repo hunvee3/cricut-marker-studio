@@ -2,7 +2,6 @@ import {
 	Box,
 	Button,
 	FormControlLabel,
-	LinearProgress,
 	Stack,
 	Switch,
 	Typography,
@@ -13,6 +12,7 @@ import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import MainSettings from './MainSettings';
 import MarkerSettings from './MarkerSettings';
 import PrinterCompensationPanel from '../molecules/PrinterCompensationPanel';
+import GeneratePanel from '../molecules/GeneratePanel';
 import { useState, type ReactNode } from 'react';
 import { useMainPDFAtom } from '../../store/atoms/mainPDFAtom';
 import { useMarkerPDFAtom } from '../../store/atoms/markerPDFAtom';
@@ -157,69 +157,13 @@ const Settings = () => {
 				</Button>
 			</Section>
 			<PrinterCompensationPanel />
-			<Box
-				sx={{
-					...sectionCardSx(accents.generate),
-					p: 2,
-				}}
-			>
-				<Button
-					variant="contained"
-					size="large"
-					fullWidth
-					disabled={loading || !ready}
-					onClick={handleGenerate}
-					sx={{
-						bgcolor: accents.generate.accent,
-						boxShadow: '0 8px 20px rgba(184, 92, 56, 0.28)',
-						'&:hover': { bgcolor: '#a34f30' },
-						'&.Mui-disabled': {
-							bgcolor: 'rgba(28, 25, 22, 0.12)',
-							boxShadow: 'none',
-						},
-					}}
-				>
-					{loading ? 'Generating…' : 'Generate overlay'}
-				</Button>
-				{loading && (
-					<Box sx={{ mt: 1.5 }}>
-						<LinearProgress
-							variant="determinate"
-							value={progress}
-							aria-label="PDF generation progress"
-							sx={{
-								height: 6,
-								borderRadius: 99,
-								bgcolor: accents.generate.soft,
-								'& .MuiLinearProgress-bar': { bgcolor: accents.generate.accent },
-							}}
-						/>
-						<Typography
-							variant="caption"
-							color="text.secondary"
-							sx={{ display: 'block', mt: 0.75 }}
-						>
-							{progress < 40
-								? 'Reading documents'
-								: progress < 85
-									? 'Placing marker pages'
-									: progress < 95
-										? 'Applying printer compensation'
-										: 'Saving PDF'}{' '}
-							· {progress}%
-						</Typography>
-					</Box>
-				)}
-				{!ready && !loading && (
-					<Typography
-						variant="caption"
-						color="text.secondary"
-						sx={{ display: 'block', mt: 1 }}
-					>
-						Add both PDFs to generate.
-					</Typography>
-				)}
-			</Box>
+			<GeneratePanel
+				label="Generate overlay"
+				loading={loading}
+				progress={progress}
+				ready={ready}
+				onGenerate={handleGenerate}
+			/>
 		</Stack>
 	);
 };

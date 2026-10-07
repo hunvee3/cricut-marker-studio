@@ -1,41 +1,58 @@
 import { Box, Typography } from '@mui/material';
-import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import BookletSettings from './BookletSettings';
+import BookletSheetPreview from '../molecules/BookletSheetPreview';
 import { accents, sectionCardSx } from '../../theme/accents';
 
 const BookletWorkspace = () => (
 	<Box
 		sx={{
-			...sectionCardSx(accents.marker),
-			p: { xs: 3, md: 5 },
-			minHeight: 360,
-			display: 'flex',
-			flexDirection: 'column',
-			alignItems: 'center',
-			justifyContent: 'center',
-			textAlign: 'center',
-			gap: 1.5,
+			display: 'grid',
+			gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 340px) minmax(0, 1fr)' },
+			gap: { xs: 2, md: 3 },
+			alignItems: 'stretch',
+			width: '100%',
 		}}
 	>
+		<Box sx={{ minWidth: 0, order: { xs: 2, md: 1 } }}>
+			<BookletSettings />
+		</Box>
 		<Box
 			sx={{
-				width: 52,
-				height: 52,
-				borderRadius: 1,
-				display: 'grid',
-				placeItems: 'center',
-				bgcolor: accents.marker.soft,
-				color: accents.marker.accent,
-				mb: 0.5,
+				...sectionCardSx(accents.preview),
+				p: { xs: 1.5, sm: 2, md: 3 },
+				minHeight: { xs: 280, md: 420 },
+				display: 'flex',
+				flexDirection: 'column',
+				minWidth: 0,
+				order: { xs: 1, md: 2 },
 			}}
 		>
-			<MenuBookOutlinedIcon sx={{ fontSize: 28 }} />
+			<Typography
+				variant="h6"
+				sx={{
+					mb: 1.5,
+					pl: 0.5,
+					color: accents.preview.accent,
+					fontWeight: 700,
+					fontSize: { xs: '1.1rem', md: '1.25rem' },
+				}}
+			>
+				Sheet preview
+			</Typography>
+			<Box
+				sx={{
+					pl: { xs: 0, sm: 0.5 },
+					flex: 1,
+					minHeight: 0,
+					minWidth: 0,
+					width: '100%',
+					display: 'flex',
+					flexDirection: 'column',
+				}}
+			>
+				<BookletSheetPreview />
+			</Box>
 		</Box>
-		<Typography variant="h6" sx={{ color: accents.marker.accent, fontWeight: 700 }}>
-			Booklet
-		</Typography>
-		<Typography variant="body2" color="text.secondary" sx={{ maxWidth: 360 }}>
-			Coming soon.
-		</Typography>
 	</Box>
 );
 

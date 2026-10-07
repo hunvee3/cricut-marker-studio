@@ -9,6 +9,7 @@ import { renderPdfPage } from '../../helpers/renderPdfPage';
 import { computeMarkerPreviewOffsetPts } from '../../helpers/markerPreviewPosition';
 import { cssRectToPdfCutRect } from '../../helpers/cssRectToPdfCutRect';
 import { pdfCutRectToCssBox } from '../../helpers/pdfCutRectToCssBox';
+import { useElementWidth } from '../../hooks/useElementWidth';
 
 type Layer = {
 	src: string;
@@ -24,6 +25,7 @@ type DraftCss = {
 };
 
 const MAX_PREVIEW_WIDTH = 520;
+const px = (n: number) => `${n}px`;
 
 const GUIDE_SX = {
 	position: 'absolute' as const,
@@ -39,9 +41,14 @@ const OverlayPreview = () => {
 	const [delta, setDelta] = useOffsetAtom();
 	const [enableCut] = useEnableCutAtom();
 	const [cutRegions, setCutRegions] = useCutRegionsAtom();
+	const viewportRef = useRef<HTMLDivElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [mainLayer, setMainLayer] = useState<Layer | null>(null);
 	const [markerLayer, setMarkerLayer] = useState<Layer | null>(null);
+	const viewportWidth = useElementWidth(
+		viewportRef,
+		Boolean(mainLayer && markerLayer)
+	);
 	const [status, setStatus] = useState<string>('Upload main and marker PDFs');
 	const [error, setError] = useState<string | null>(null);
 	const [draft, setDraft] = useState<DraftCss | null>(null);
@@ -101,8 +108,9 @@ const OverlayPreview = () => {
 
 	const displayScale = useMemo(() => {
 		if (!mainLayer) return 1;
-		return Math.min(1, MAX_PREVIEW_WIDTH / mainLayer.widthPts);
-	}, [mainLayer]);
+		const available = Math.max(120, Math.min(MAX_PREVIEW_WIDTH, viewportWidth));
+		return Math.min(1, available / mainLayer.widthPts);
+	}, [mainLayer, viewportWidth]);
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (!mainLayer || !markerLayer) return;
@@ -238,6 +246,7 @@ const OverlayPreview = () => {
 				flex: 1,
 				minHeight: 0,
 				height: '100%',
+				width: '100%',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -249,114 +258,117 @@ const OverlayPreview = () => {
 					: ''}
 			</Typography>
 			<Box
+				ref={viewportRef}
 				sx={{
 					flex: 1,
-					minHeight: 0,
+					minHeight: { xs: 220, md: 0 },
+					width: '100%',
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'center',
 					overflow: 'auto',
+					WebkitOverflowScrolling: 'touch',
 				}}
 			>
-			<Box
-				ref={containerRef}
-				tabIndex={0}
-				onClick={() => containerRef.current?.focus()}
-				onKeyDown={handleKeyDown}
-				onPointerDown={handlePointerDown}
-				onPointerMove={handlePointerMove}
-				onPointerUp={handlePointerUp}
-				onPointerCancel={() => {
-					dragOrigin.current = null;
-					setDraft(null);
-				}}
-				role="application"
-				aria-label={
-					enableCut
-						? 'Interactive overlay preview. Drag to draw cut rectangles. Use arrow keys to move the marker.'
-						: 'Interactive overlay preview. Use arrow keys to move the marker.'
-				}
-				sx={{
-					position: 'relative',
-					width: stageWidth,
-					height: stageHeight,
-					maxWidth: '100%',
-					overflow: 'hidden',
-					border: '1px solid',
-					borderColor: 'divider',
-					borderRadius: 1,
-					bgcolor: '#fff',
-					outline: 'none',
-					boxShadow: '0 10px 30px rgba(28, 25, 22, 0.08)',
-					'&:focus': {
-						boxShadow: '0 0 0 2px #1b3a4b, 0 10px 30px rgba(28, 25, 22, 0.08)',
-					},
-					cursor: enableCut ? 'crosshair' : 'pointer',
-					touchAction: enableCut ? 'none' : 'auto',
-					userSelect: 'none',
-				}}
-			>
-				<img
-					src={mainLayer.src}
-					alt="Main PDF page 1"
-					draggable={false}
-					style={{
-						position: 'absolute',
-						left: 0,
-						top: 0,
-						width: stageWidth,
-						height: stageHeight,
-						userSelect: 'none',
-						pointerEvents: 'none',
+				<Box
+					ref={containerRef}
+					tabIndex={0}
+					onClick={() => containerRef.current?.focus()}
+					onKeyDown={handleKeyDown}
+					onPointerDown={handlePointerDown}
+					onPointerMove={handlePointerMove}
+					onPointerUp={handlePointerUp}
+					onPointerCancel={() => {
+						dragOrigin.current = null;
+						setDraft(null);
 					}}
-				/>
-				<img
-					src={markerLayer.src}
-					alt="Marker PDF page 1"
-					draggable={false}
-					style={{
-						position: 'absolute',
-						left: markerLeft,
-						top: markerTop,
-						width: markerWidth,
-						height: markerHeight,
+					role="application"
+					aria-label={
+						enableCut
+							? 'Interactive overlay preview. Drag to draw cut rectangles. Use arrow keys to move the marker.'
+							: 'Interactive overlay preview. Use arrow keys to move the marker.'
+					}
+					sx={{
+						position: 'relative',
+						width: px(stageWidth),
+						height: px(stageHeight),
+						flexShrink: 0,
+						overflow: 'hidden',
+						border: '1px solid',
+						borderColor: 'divider',
+						borderRadius: 1,
+						bgcolor: '#fff',
+						outline: 'none',
+						boxShadow: '0 10px 30px rgba(28, 25, 22, 0.08)',
+						'&:focus': {
+							boxShadow: '0 0 0 2px #1b3a4b, 0 10px 30px rgba(28, 25, 22, 0.08)',
+						},
+						cursor: enableCut ? 'crosshair' : 'pointer',
+						touchAction: enableCut ? 'none' : 'auto',
 						userSelect: 'none',
-						pointerEvents: 'none',
-						opacity: 0.85,
 					}}
-				/>
-				{showGuides &&
-					cutRegions.map((region) => {
-						const box = pdfCutRectToCssBox(
-							region,
-							displayScale,
-							mainLayer.heightPts
-						);
-						return (
-							<Box
-								key={region.id}
-								sx={{
-									...GUIDE_SX,
-									left: box.left,
-									top: box.top,
-									width: box.width,
-									height: box.height,
-								}}
-							/>
-						);
-					})}
-				{showGuides && draft && (
-					<Box
-						sx={{
-							...GUIDE_SX,
-							left: draft.left,
-							top: draft.top,
-							width: draft.width,
-							height: draft.height,
+				>
+					<img
+						src={mainLayer.src}
+						alt="Main PDF page 1"
+						draggable={false}
+						style={{
+							position: 'absolute',
+							left: 0,
+							top: 0,
+							width: stageWidth,
+							height: stageHeight,
+							userSelect: 'none',
+							pointerEvents: 'none',
 						}}
 					/>
-				)}
-			</Box>
+					<img
+						src={markerLayer.src}
+						alt="Marker PDF page 1"
+						draggable={false}
+						style={{
+							position: 'absolute',
+							left: markerLeft,
+							top: markerTop,
+							width: markerWidth,
+							height: markerHeight,
+							userSelect: 'none',
+							pointerEvents: 'none',
+							opacity: 0.85,
+						}}
+					/>
+					{showGuides &&
+						cutRegions.map((region) => {
+							const box = pdfCutRectToCssBox(
+								region,
+								displayScale,
+								mainLayer.heightPts
+							);
+							return (
+								<Box
+									key={region.id}
+									sx={{
+										...GUIDE_SX,
+										left: px(box.left),
+										top: px(box.top),
+										width: px(box.width),
+										height: px(box.height),
+									}}
+								/>
+							);
+						})}
+					{showGuides && draft && (
+						<Box
+							sx={{
+								...GUIDE_SX,
+								left: px(draft.left),
+								top: px(draft.top),
+								width: px(draft.width),
+								height: px(draft.height),
+							}}
+						/>
+					)}
+				</Box>
 			</Box>
 		</Box>
 	);

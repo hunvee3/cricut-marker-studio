@@ -17,7 +17,10 @@ Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/re
 
 ### Booklet workspace
 
-Placeholder tab reserved for a future booklet workflow.
+- **Source PDF upload** — One content page per PDF page (not pre-imposed spreads); independent of Markers uploads.
+- **Content height & gap (mm)** — Scale pages to a target height; gap `0` = touching, negative = overlap, positive = separate. Oversized values are clamped with a visible warning.
+- **Live sheet preview** — One A4 landscape sheet (first sheet front) with gap, outer bleed indication, and cutting crosses.
+- **Generate booklet** — Saddle-stitch imposition on A4 landscape for duplex printing with **short-edge flip**; pads page count to a multiple of 4; **5 mm outer bleed** only (not on gap-facing sides); cutting crosses at trim corners. Opens the result in a new tab.
 
 ## Tech stack
 
@@ -49,11 +52,20 @@ Open the URL printed by Vite (typically `http://localhost:5173`).
 
 ## Typical workflow
 
+### Markers
+
 1. Open the **Markers** tab.
 2. Upload the main PDF and the marker PDF.
 3. Align the marker in the overlay preview (arrow keys).
 4. Optionally enable cut and draw regions; set printer compensation for duplex/home printers.
 5. Click **Generate overlay** and review the PDF in the new tab.
+
+### Booklet
+
+1. Open the **Booklet** tab.
+2. Upload a PDF with one book page per PDF page.
+3. Set content height and inter-page gap; check the live sheet preview.
+4. Click **Generate booklet**. Print duplex with **short-edge flip**, then fold/stack as a booklet.
 
 ## Project layout
 
