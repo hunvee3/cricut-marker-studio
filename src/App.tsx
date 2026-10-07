@@ -1,30 +1,93 @@
 import 'pdfjs-dist/build/pdf.worker.min.mjs';
 import * as pdfjsLib from 'pdfjs-dist';
-import { Paper, Grid } from '@mui/material';
-import PDFPreview from './components/molecules/PDFPreview';
-import { useMainPDFAtom } from './store/atoms/mainPDFAtom';
-import Settings from './components/organisms/Settings';
-import { useOutputPDFAtom } from './store/atoms/outputPDFAtom';
+import { Box, Tab, Tabs, Typography } from '@mui/material';
+import { useState } from 'react';
+import MarkersWorkspace from './components/organisms/MarkersWorkspace';
+import BookletWorkspace from './components/organisms/BookletWorkspace';
+import { accents } from './theme/accents';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 	'pdfjs-dist/build/pdf.worker.min.mjs',
 	import.meta.url
 ).toString();
 
+type WorkspaceTab = 'markers' | 'booklet';
+
 function App() {
-	const [pdf] = useMainPDFAtom();
-	const [output] = useOutputPDFAtom();
+	const [tab, setTab] = useState<WorkspaceTab>('markers');
+
 	return (
-		<Paper style={{ padding: '2rem', width: '80vw', margin: '2rem auto', backgroundColor:"#cdcdcd" }}>
-			<Grid container spacing={2} justifyContent="center">
-				<Grid size={6}>
-					<Settings/>
-				</Grid>
-				<Grid size={6}>
-					<PDFPreview pdfUrl={output||pdf?.url} />
-				</Grid>
-			</Grid>
-		</Paper>
+		<Box
+			sx={{
+				minHeight: '100vh',
+				background: `
+					radial-gradient(1200px 480px at 8% -10%, rgba(184, 92, 56, 0.16), transparent 55%),
+					radial-gradient(900px 420px at 92% 0%, rgba(27, 58, 75, 0.14), transparent 50%),
+					radial-gradient(700px 360px at 70% 100%, rgba(47, 111, 94, 0.1), transparent 45%),
+					#efeae2
+				`,
+			}}
+		>
+			<Box
+				component="header"
+				sx={{
+					px: { xs: 2.5, md: 5 },
+					pt: 2.75,
+					pb: 0,
+					borderBottom: '1px solid',
+					borderColor: 'divider',
+					bgcolor: 'rgba(251, 248, 243, 0.88)',
+					backdropFilter: 'blur(8px)',
+					position: 'relative',
+					overflow: 'hidden',
+					'&::before': {
+						content: '""',
+						position: 'absolute',
+						left: 0,
+						right: 0,
+						top: 0,
+						height: 4,
+						background: `linear-gradient(90deg, ${accents.main.accent}, ${accents.marker.accent} 45%, ${accents.cut.accent})`,
+					},
+				}}
+			>
+				<Typography variant="h4" component="h1" sx={{ color: accents.main.accent, mb: 1.5 }}>
+					Cricut Marker Studio
+				</Typography>
+				<Tabs
+					value={tab}
+					onChange={(_, next: WorkspaceTab) => setTab(next)}
+					sx={{
+						minHeight: 42,
+						'& .MuiTabs-indicator': {
+							height: 3,
+							borderRadius: '3px 3px 0 0',
+							bgcolor: accents.main.accent,
+						},
+						'& .MuiTab-root': {
+							textTransform: 'none',
+							fontWeight: 650,
+							minHeight: 42,
+							px: 2,
+							color: 'text.secondary',
+							'&.Mui-selected': { color: accents.main.accent },
+						},
+					}}
+				>
+					<Tab label="Markers" value="markers" />
+					<Tab label="Booklet" value="booklet" />
+				</Tabs>
+			</Box>
+			<Box
+				sx={{
+					p: { xs: 2, md: 4 },
+					maxWidth: 1180,
+					mx: 'auto',
+				}}
+			>
+				{tab === 'markers' ? <MarkersWorkspace /> : <BookletWorkspace />}
+			</Box>
+		</Box>
 	);
 }
 

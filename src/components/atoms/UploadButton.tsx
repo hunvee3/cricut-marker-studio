@@ -24,7 +24,9 @@ export default function UploadButton({text, onChange}: UploadButtonProps) {
     <Button
       component="label"
       role={undefined}
-      variant="contained"
+      variant="outlined"
+      color="primary"
+      size="small"
       tabIndex={-1}
       startIcon={<CloudUploadIcon />}
     >

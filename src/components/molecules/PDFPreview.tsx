@@ -1,4 +1,7 @@
-
+/**
+ * Legacy static iframe PDF preview.
+ * Alignment uses OverlayPreview; final review opens in a new browser tab after Generate.
+ */
 const PDFPreview = ({ pdfUrl }: { pdfUrl?: string }) => {
 	if (!pdfUrl) {
 		return <div>No PDF uploaded</div>;

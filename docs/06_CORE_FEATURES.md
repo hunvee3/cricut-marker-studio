@@ -81,39 +81,53 @@ const handlePDFChanged = (event: React.ChangeEvent<HTMLInputElement>) => {
 
 ### 2. PDF Preview & Display
 
-#### Merged PDF Preview
+#### Interactive Overlay Preview (alignment)
 
-**Description**: Displays the result of the PDF merging operation in an iframe with responsive width and fixed height.
+**Description**: In-app preview of **page 1** of the main PDF with the **full** first marker page overlaid. Used for alignment before Generate. Arrow keys nudge the marker by **1 PDF point** and update `offsetAtom`. Does **not** apply Generate-time crop.
 
 **User Interface**:
-- Iframe element for browser-native PDF rendering
-- Responsive width (100% of container)
-- Fixed height (600px)
-- Accessibility title: "PDF Preview"
+- Focusable composite stage (`OverlayPreview`)
+- Click to focus, then ← → ↑ ↓ to move marker
+- Shows current delta in points
+- Waiting state until both PDFs are uploaded
 
 **Technical Implementation**:
 ```typescript
-// Component: PDFPreview
-const PDFPreview = ({ pdfUrl }: { pdfUrl?: string }) => {
-  if (!pdfUrl) {
-    return <div>No PDF uploaded</div>
-  }
-
-  return (
-    <iframe src={pdfUrl} width="100%" height="600" title="PDF Preview" />
-  )
-}
+// Helpers: renderPdfPage.ts + OverlayPreview.tsx
+// pdf.js renders page 1 once; marker position uses CSS + offsetAtom (no re-render per nudge)
 ```
 
-**Data Source**: Reads from `outputPDFAtom` (merged result URL) or falls back to `mainPDFAtom.url` if output not yet generated.
-
 **Features**:
-- ✅ Browser-native PDF rendering
-- ✅ Responsive width adaptation
-- ✅ Empty state handling ("No PDF uploaded")
-- ❌ No page navigation controls
-- ❌ No zoom functionality
-- ❌ Fixed height (may need scrolling for multi-page PDFs)
+- ✅ Fast first-page composite without running Generate
+- ✅ Full marker page in preview (crop only at Generate)
+- ✅ 1 pt arrow-key delta via `offsetAtom`
+- ✅ Focus-gated keyboard handling
+- ✅ Optional **Enable cut**: drag rectangles (red translucent guides); Generate punches clear holes in marker paint
+
+#### Enable Cut Regions
+
+**Description**: When **Enable cut** is on, users drag rectangles on the overlay preview. At Generate, marker content inside those rectangles is omitted via pdf-lib even-odd clipping so the main page shows through (clear holes, not white fills). Cuts are WYSIWYG with the current alignment delta. **Clear all** empties regions; replacing either PDF clears them. Toggle off keeps the stored regions but skips drawing/application.
+
+**Technical Implementation**:
+```typescript
+// Atoms: enableCutAtom, cutRegionsAtom
+// Helpers: cssRectToPdfCutRect.ts, pdfCutRectToCssBox.ts, generateMarkers.ts (clipEvenOdd)
+```
+
+#### Printer Compensation (odd/even)
+
+**Description**: Final-PDF-only controls for home-printer duplex misalignment. Separate **odd** and **even** page groups each have offsetX/Y (mm), rotation (degrees, +CCW about top center), and skew (mm, top fixed). Applied after overlay composition; page size stays fixed and overflow is clipped. Not shown in the overlay preview. Distinct from marker `offsetAtom` nudge.
+
+**Technical Implementation**:
+```typescript
+// Atom: printerTransformAtom
+// Helpers: mmToPdfPoints.ts, pageTransformMatrix.ts, applyPrinterCompensation.ts
+// generateMarkers.ts post-pass after crop/delta/cuts
+```
+
+#### Final PDF Viewer (new tab)
+
+**Description**: After Generate, the merged PDF opens in a **new browser tab** (`window.open`). The in-app pane stays on `OverlayPreview`. Legacy `PDFPreview` iframe is unused for alignment.
 
 ---
 
@@ -204,44 +218,31 @@ const handleGenerate = async () => {
 
 #### Client-side PDF Overlay
 
-**Description**: Core business logic that merges marker PDF onto main document using pdf-lib and pdf.js libraries.
+**Description**: Core business logic that merges marker PDF onto main document using pdf-lib. Before overlay, oversized marker pages are **cropped** (not scaled) to a region matching the destination main page size, anchored at the marker’s visual **top-left**. Draw position is then offset by the interactive preview **alignment delta** (`offsetAtom`). The result opens in a **new browser tab**.
 
 **Technical Implementation**:
 ```typescript
-// Helper: generateMarkers.ts
-const generateMarkers = async (mainPdf?: MainPDF, markerPdf?: MarkerPDF) => {
-  if (mainPdf == null || markerPdf == null) {
-    throw new Error('Please select both main PDF and marker PDF files.')
-  }
-
-  const [mainPdfDoc] = await loadPdf(mainPdf.file)
-  const [markerPdfDoc] = await loadPdf(markerPdf.file)
-
-  // Embed marker page into main document
-  const embeddedPage = await mainPdfDoc.embedPdf(markerPdfDoc, [0])
-
-  // Draw embedded page over each main PDF page
-  const pages = mainPdfDoc.getPages()
-  pages.forEach((page) => {
-    page.drawPage(embeddedPage, {
-      x: 0, y: 0, width: embeddedPage.width, height: embeddedPage.height,
-    })
+// Helpers: computeTopLeftCropBox.ts, prepareMarkerPageForOverlay.ts, generateMarkers.ts
+for (let i = 0; i < mainPages.length; i++) {
+  const markerIndex = Math.min(i, markerPages.length - 1)
+  const prepared = await prepareMarkerPageForOverlay(mainPdfDoc, markerPages[markerIndex], mainPages[i])
+  mainPages[i].drawPage(prepared.embeddedPage, {
+    x: prepared.x + delta.x, y: prepared.y + delta.y,
+    width: prepared.width, height: prepared.height,
   })
-
-  // Save and create URL for download
-  const pdfBytes = await mainPdfDoc.save() as BlobPart
-  const blob = new Blob([pdfBytes])
-  return URL.createObjectURL(blob)
 }
+// blob URL → outputPDFAtom + window.open(blobUrl, '_blank')
 ```
 
 **Features**:
-- ✅ Embeds marker page from first position `[0]`
-- ✅ Overlays on all pages of main document
-- ✅ Preserves original page dimensions
-- ✅ Saves merged PDF as downloadable blob
-- ⚠️ Assumes single marker page (hardcoded to index 0)
-- ❌ No error handling for mismatched page counts
+- ✅ Crops oversized marker pages to main page width/height from visual top-left (PDF bottom-left box math)
+- ✅ Skips crop when marker already fits (same-size / smaller) — no scale-to-fit
+- ✅ Applies alignment delta from interactive overlay preview
+- ✅ Optional cut regions: even-odd clip around `drawPage` for clear holes when Enable cut is on
+- ✅ Pairs marker page `i` with main page `i`; extra main pages reuse last marker page
+- ✅ Preserves original main page dimensions
+- ✅ Silent crop (no crop warning UI)
+- ✅ Final PDF opens in a new browser tab after Generate
 
 ---
 
@@ -295,10 +296,13 @@ export async function detectVisibleContentBoundingBoxes(buffer: ArrayBuffer): Pr
 |---------|---------------|------------------|-------|
 | Main PDF Upload | ✅ Complete | ✅ Yes | No validation/size limits |
 | Marker PDF Upload | ✅ Complete | ✅ Yes | No validation/size limits |
-| PDF Preview (iframe) | ✅ Complete | ✅ Yes | Fixed height, no controls |
+| Overlay Preview (interactive) | ✅ Complete | ✅ Yes | Page-1 composite + arrow delta |
+| Enable cut regions | ✅ Complete | ✅ Yes | Red guides; clear holes at Generate |
+| Printer compensation | ✅ Complete | ✅ Yes | Odd/even offset/rotate/skew on final PDF |
+| Final PDF (new tab) | ✅ Complete | ✅ Yes | Opens after Generate |
 | Accordion Settings | ✅ Complete | ✅ Yes | Good accessibility |
 | Generate Button | ✅ Complete | ✅ Yes | Loading states work |
-| PDF Merging | ✅ Complete | ⚠️ Partial | Assumes single marker page |
+| PDF Merging | ✅ Complete | ✅ Yes | Crop-before-overlay for oversized markers; multi-page pairing |
 | Content Detection | ⚠️ Defined only | ❌ Unused | Bounding boxes not utilized |
 | Rotation Feature | ⚠️ Defined only | ❌ Not impl. | Atom exists but unused |
 | Offset Positioning | ⚠️ Defined only | ❌ Not impl. | Atom exists but unused |
@@ -349,19 +353,25 @@ flowchart TD
 ### UI Components
 1. **UploadButton** - Atomic file upload trigger
 2. **UploadInput** - Molecule combining label + upload button
-3. **PDFPreview** - PDF display in iframe
-4. **Accordion** - Settings section containers
-5. **Button** - Generate action with loading states
+3. **OverlayPreview** - Interactive page-1 main+marker composite + arrow-key delta
+4. **PDFPreview** - Legacy iframe (unused for alignment; final review is new tab)
+5. **Accordion** - Settings section containers
+6. **Button** - Generate action with loading states
 
 ### State Management
 1. **mainPDFAtom** - Primary document storage
 2. **markerPDFAtom** - Overlay/stamp storage
-3. **outputPDFAtom** - Merged result storage
+3. **outputPDFAtom** - Merged result blob URL
+4. **offsetAtom** - Alignment delta in PDF points
 
 ### Helper Functions
 1. **loadPdf** - Load and analyze PDF files
 2. **detectVisibleContentBoundingBoxes** - Content detection algorithm
-3. **generateMarkers** - Core merging logic
+3. **computeTopLeftCropBox** - Top-left crop box math for oversized markers
+4. **prepareMarkerPageForOverlay** - Embed full or cropped marker page for draw
+5. **renderPdfPage** - pdf.js page→canvas for overlay preview
+6. **resetAlignmentDelta** - Zero `{x,y}` when files change
+7. **generateMarkers** - Crop + draw with delta; return blob URL for new-tab viewer
 
 ---
 
@@ -430,7 +440,7 @@ const handleGenerate = async () => {
 |----------|-------|----------------------|
 | UI Components | 5 | UploadButton, UploadInput, PDFPreview, Accordion×2, Button×2 |
 | State Atoms | 3 (active) / 5 (total) | mainPDFAtom, markerPDFAtom, outputPDFAtom (+ rotation, offset unused) |
-| Helper Functions | 3 | loadPdf, detectVisibleContentBoundingBoxes, generateMarkers |
+| Helper Functions | 7 | loadPdf, detectVisibleContentBoundingBoxes, generateMarkers, computeTopLeftCropBox, prepareMarkerPageForOverlay, renderPdfPage, resetAlignmentDelta |
 
 ### Lines of Code by Feature
 
