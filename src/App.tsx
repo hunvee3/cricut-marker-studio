@@ -5,6 +5,7 @@ import { useActiveTabAtom, type WorkspaceTab } from './store/atoms/projectAtoms'
 import ProjectMenu from './components/molecules/ProjectMenu';
 import MarkersWorkspace from './components/organisms/MarkersWorkspace';
 import BookletWorkspace from './components/organisms/BookletWorkspace';
+import CardsWorkspace from './components/organisms/CardsWorkspace';
 import { accents } from './theme/accents';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -87,6 +88,7 @@ function App() {
 				>
 					<Tab label="Markers" value="markers" />
 					<Tab label="Booklet" value="booklet" />
+					<Tab label="Cards" value="cards" />
 				</Tabs>
 			</Box>
 			<Box
@@ -99,7 +101,13 @@ function App() {
 					boxSizing: 'border-box',
 				}}
 			>
-				{tab === 'markers' ? <MarkersWorkspace /> : <BookletWorkspace />}
+				{tab === 'markers' ? (
+					<MarkersWorkspace />
+				) : tab === 'booklet' ? (
+					<BookletWorkspace />
+				) : (
+					<CardsWorkspace />
+				)}
 			</Box>
 		</Box>
 	);
