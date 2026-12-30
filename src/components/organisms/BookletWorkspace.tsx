@@ -1,59 +1,112 @@
 import { Box, Typography } from '@mui/material';
+import { useState } from 'react';
 import BookletSettings from './BookletSettings';
 import BookletSheetPreview from '../molecules/BookletSheetPreview';
+import GeneratePanel from '../molecules/GeneratePanel';
 import { accents, sectionCardSx } from '../../theme/accents';
+import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom';
+import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentHeightMmAtom';
+import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
+import generateBooklet from '../../helpers/generateBooklet';
 
-const BookletWorkspace = () => (
-	<Box
-		sx={{
-			display: 'grid',
-			gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 340px) minmax(0, 1fr)' },
-			gap: { xs: 2, md: 3 },
-			alignItems: 'stretch',
-			width: '100%',
-		}}
-	>
-		<Box sx={{ minWidth: 0, order: { xs: 2, md: 1 } }}>
-			<BookletSettings />
-		</Box>
+const BookletWorkspace = () => {
+	const [source] = useBookletSourcePdfAtom();
+	const [contentHeightMm] = useBookletContentHeightMmAtom();
+	const [gapMm] = useBookletGapMmAtom();
+	const [loading, setLoading] = useState(false);
+	const [progress, setProgress] = useState(0);
+	const ready = Boolean(source);
+
+	const handleGenerate = async () => {
+		if (!source) return;
+		setLoading(true);
+		setProgress(4);
+		try {
+			const outputUrl = await generateBooklet(
+				source,
+				contentHeightMm,
+				gapMm,
+				setProgress
+			);
+			window.open(outputUrl, '_blank');
+		} catch (error) {
+			console.error(error);
+			alert(
+				error instanceof Error
+					? error.message
+					: 'Booklet generation failed. Please try again.'
+			);
+		} finally {
+			setLoading(false);
+			setProgress(0);
+		}
+	};
+
+	return (
 		<Box
 			sx={{
-				...sectionCardSx(accents.preview),
-				p: { xs: 1.5, sm: 2, md: 3 },
-				minHeight: { xs: 280, md: 420 },
-				display: 'flex',
-				flexDirection: 'column',
-				minWidth: 0,
-				order: { xs: 1, md: 2 },
+				display: 'grid',
+				gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 340px) minmax(0, 1fr)' },
+				gridTemplateAreas: {
+					xs: `"settings" "preview" "generate"`,
+					md: `"settings preview" "generate preview"`,
+				},
+				gap: { xs: 2, md: 3 },
+				alignItems: 'stretch',
+				width: '100%',
 			}}
 		>
-			<Typography
-				variant="h6"
-				sx={{
-					mb: 1.5,
-					pl: 0.5,
-					color: accents.preview.accent,
-					fontWeight: 700,
-					fontSize: { xs: '1.1rem', md: '1.25rem' },
-				}}
-			>
-				Sheet preview
-			</Typography>
+			<Box sx={{ minWidth: 0, gridArea: 'settings' }}>
+				<BookletSettings />
+			</Box>
 			<Box
 				sx={{
-					pl: { xs: 0, sm: 0.5 },
-					flex: 1,
-					minHeight: 0,
-					minWidth: 0,
-					width: '100%',
+					...sectionCardSx(accents.preview),
+					p: { xs: 1.5, sm: 2, md: 3 },
+					minHeight: { xs: 280, md: 420 },
 					display: 'flex',
 					flexDirection: 'column',
+					minWidth: 0,
+					gridArea: 'preview',
 				}}
 			>
-				<BookletSheetPreview />
+				<Typography
+					variant="h6"
+					sx={{
+						mb: 1.5,
+						pl: 0.5,
+						color: accents.preview.accent,
+						fontWeight: 700,
+						fontSize: { xs: '1.1rem', md: '1.25rem' },
+					}}
+				>
+					Sheet preview
+				</Typography>
+				<Box
+					sx={{
+						pl: { xs: 0, sm: 0.5 },
+						flex: 1,
+						minHeight: 0,
+						minWidth: 0,
+						width: '100%',
+						display: 'flex',
+						flexDirection: 'column',
+					}}
+				>
+					<BookletSheetPreview />
+				</Box>
+			</Box>
+			<Box sx={{ minWidth: 0, gridArea: 'generate' }}>
+				<GeneratePanel
+					label="Generate booklet"
+					loading={loading}
+					progress={progress}
+					ready={ready}
+					onGenerate={handleGenerate}
+				/>
 			</Box>
 		</Box>
-	</Box>
-);
+	);
+};
 
 export default BookletWorkspace;

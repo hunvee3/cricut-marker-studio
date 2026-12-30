@@ -21,8 +21,6 @@ import {
 } from '../../helpers/bookletMarks';
 import { useElementWidth } from '../../hooks/useElementWidth';
 
-const MAX_PREVIEW_WIDTH = 560;
-
 /** MUI `sx` treats bare numbers as theme spacing — always pass CSS pixels as strings. */
 const px = (n: number) => `${n}px`;
 
@@ -151,7 +149,7 @@ const BookletSheetPreview = () => {
 		);
 	}
 
-	const available = Math.max(120, Math.min(MAX_PREVIEW_WIDTH, viewportWidth));
+	const available = Math.max(120, viewportWidth);
 	const scale = Math.min(1, available / layout.sheetWidthPt);
 	const cssW = layout.sheetWidthPt * scale;
 	const cssH = layout.sheetHeightPt * scale;
