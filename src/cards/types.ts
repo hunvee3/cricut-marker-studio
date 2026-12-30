@@ -2,12 +2,17 @@
 
 export type CardSizePreset = 'poker' | 'euro' | 'custom';
 
-export type DuplexMode =
-	| 'single'
-	| 'same-back'
-	| 'different-backs'
-	| 'one-front-n-backs'
-	| 'n-fronts-one-back';
+/** How to place artwork when the image proportions differ from the card size. */
+export type CardImageFit = 'stretch' | 'crop' | 'fit';
+
+/**
+ * How bleed is filled past the trim.
+ * `scale` enlarges the artwork into the bleed box.
+ * `expand` keeps the card at trim size and stretches edge pixels outward.
+ */
+export type CardBleedMode = 'scale' | 'expand';
+
+export type DuplexMode = 'single' | 'same-back' | 'different-backs';
 
 export type CutMarkStyle = 'none' | 'normal' | 'cross' | 'perforation' | 'to-edge';
 
@@ -31,18 +36,24 @@ export type CardsLayoutSettings = {
 	sizePreset: CardSizePreset;
 	cardWidthMm: number;
 	cardHeightMm: number;
+	imageFit: CardImageFit;
 	autoGrid: boolean;
 	rows: number;
 	cols: number;
 	bleedMm: number;
+	bleedMode: CardBleedMode;
 	marginMm: number;
-	gapMm: number;
+	/** Horizontal gap between cards, in mm. */
+	gapXMm: number;
+	/** Vertical gap between cards, in mm. */
+	gapYMm: number;
 	outerFrame: boolean;
 	backgroundColor: string;
 	cutMarks: CutMarkStyle;
+	cutMarkColor: string;
 	layoutMode: LayoutMode;
 	duplexMode: DuplexMode;
-	/** Shared back used by same-back and n-fronts-one-back. */
+	/** Shared back used by same-back. */
 	sharedBack: CardImageAsset | null;
 	backScale: number;
 	backRotationDeg: number;

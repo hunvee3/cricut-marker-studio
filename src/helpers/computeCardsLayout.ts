@@ -85,7 +85,8 @@ const resolvedCardSize = (settings: CardsLayoutSettings) =>
 const resolvedSpacing = (settings: CardsLayoutSettings) => ({
 	bleedMm: nonNegativeMm(settings.bleedMm),
 	marginMm: nonNegativeMm(settings.marginMm),
-	gapMm: nonNegativeMm(settings.gapMm),
+	gapXMm: nonNegativeMm(settings.gapXMm),
+	gapYMm: nonNegativeMm(settings.gapYMm),
 });
 
 export const resolvedGridCounts = (
@@ -99,7 +100,8 @@ export const resolvedGridCounts = (
 			cardHeightMm: size.heightMm,
 			bleedMm: spacing.bleedMm,
 			marginMm: spacing.marginMm,
-			gapMm: spacing.gapMm,
+			gapXMm: spacing.gapXMm,
+			gapYMm: spacing.gapYMm,
 		});
 	}
 	return {
@@ -125,7 +127,7 @@ export const resolveGutterfoldRows = (
 		size.heightMm,
 		spacing.bleedMm,
 		spacing.marginMm,
-		spacing.gapMm
+		spacing.gapYMm
 	);
 	const requestedRows = resolvedGridCounts(settings).rows;
 
@@ -179,21 +181,25 @@ const gridSlots = (
 	cardWidthMm: number,
 	cardHeightMm: number,
 	bleedMm: number,
-	gapMm: number
+	gapXMm: number,
+	gapYMm: number,
+	marginMm: number
 ): CardSlotRect[] => {
 	if (rows <= 0 || cols <= 0) return [];
 
-	const occupiedW = occupiedSize(cols, cardWidthMm, bleedMm, gapMm);
-	const occupiedH = occupiedSize(rows, cardHeightMm, bleedMm, gapMm);
-	const originX = centeredOrigin(A4_PORTRAIT_WIDTH_MM, occupiedW) + bleedMm;
-	const originY = centeredOrigin(A4_PORTRAIT_HEIGHT_MM, occupiedH) + bleedMm;
+	const occupiedW = occupiedSize(cols, cardWidthMm, bleedMm, gapXMm);
+	const occupiedH = occupiedSize(rows, cardHeightMm, bleedMm, gapYMm);
+	const usableW = Math.max(0, A4_PORTRAIT_WIDTH_MM - 2 * marginMm);
+	const usableH = Math.max(0, A4_PORTRAIT_HEIGHT_MM - 2 * marginMm);
+	const originX = marginMm + centeredOrigin(usableW, occupiedW) + bleedMm;
+	const originY = marginMm + centeredOrigin(usableH, occupiedH) + bleedMm;
 	const slots: CardSlotRect[] = [];
 
 	for (let row = 0; row < rows; row += 1) {
 		for (let col = 0; col < cols; col += 1) {
 			slots.push({
-				xMm: originX + col * (cardWidthMm + gapMm),
-				yMm: originY + row * (cardHeightMm + gapMm),
+				xMm: originX + col * (cardWidthMm + gapXMm),
+				yMm: originY + row * (cardHeightMm + gapYMm),
 				widthMm: cardWidthMm,
 				heightMm: cardHeightMm,
 			});
@@ -214,7 +220,9 @@ const gutterfoldSlots = (settings: CardsLayoutSettings): CardSlotRect[] => {
 		size.widthMm,
 		size.heightMm,
 		spacing.bleedMm,
-		spacing.gapMm
+		spacing.gapXMm,
+		spacing.gapYMm,
+		spacing.marginMm
 	);
 	if (all.length === 0) return [];
 
@@ -243,7 +251,9 @@ const stackedSlot = (settings: CardsLayoutSettings): CardSlotRect[] => {
 		size.widthMm,
 		size.heightMm,
 		spacing.bleedMm,
-		spacing.gapMm
+		spacing.gapXMm,
+		spacing.gapYMm,
+		spacing.marginMm
 	);
 };
 
@@ -282,7 +292,9 @@ const firstPageSlots = (
 				size.widthMm,
 				size.heightMm,
 				spacing.bleedMm,
-				spacing.gapMm
+				spacing.gapXMm,
+				spacing.gapYMm,
+				spacing.marginMm
 			);
 		}
 	}

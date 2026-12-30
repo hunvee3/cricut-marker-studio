@@ -20,6 +20,8 @@ import {
 	CUTTING_CROSS_STROKE_PT,
 } from '../../helpers/bookletMarks';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { useI18n } from '../../i18n/useI18n';
+import type { MessageKey } from '../../i18n/messages';
 
 /** MUI `sx` treats bare numbers as theme spacing — always pass CSS pixels as strings. */
 const px = (n: number) => `${n}px`;
@@ -30,14 +32,15 @@ type PageLayer = {
 };
 
 const BookletSheetPreview = () => {
+	const { t } = useI18n();
 	const [source] = useBookletSourcePdfAtom();
 	const [contentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm] = useBookletGapMmAtom();
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const [leftLayer, setLeftLayer] = useState<PageLayer | null>(null);
 	const [rightLayer, setRightLayer] = useState<PageLayer | null>(null);
-	const [status, setStatus] = useState('Upload a booklet PDF');
-	const [error, setError] = useState<string | null>(null);
+	const [statusKey, setStatusKey] = useState<MessageKey | ''>('uploadBookletPdf');
+	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 
 	const layout = useMemo(() => {
 		if (!source) return null;
@@ -61,15 +64,15 @@ const BookletSheetPreview = () => {
 		let cancelled = false;
 
 		const load = async () => {
-			setError(null);
+			setErrorKey(null);
 			if (!source?.file || !sheetSlots) {
 				setLeftLayer(null);
 				setRightLayer(null);
-				setStatus('Upload a booklet PDF');
+				setStatusKey('uploadBookletPdf');
 				return;
 			}
 
-			setStatus('Rendering sheet preview…');
+			setStatusKey('renderingSheetPreview');
 			try {
 				const leftNum = sheetSlots.left.sourcePageNumber;
 				const rightNum = sheetSlots.right.sourcePageNumber;
@@ -108,14 +111,14 @@ const BookletSheetPreview = () => {
 							}
 						: null
 				);
-				setStatus('');
+				setStatusKey('');
 			} catch (e) {
 				if (cancelled) return;
 				console.error(e);
 				setLeftLayer(null);
 				setRightLayer(null);
-				setError('Failed to render sheet preview');
-				setStatus('Preview unavailable');
+				setErrorKey('failedSheetPreview');
+				setStatusKey('previewUnavailable');
 			}
 		};
 
@@ -143,7 +146,7 @@ const BookletSheetPreview = () => {
 				}}
 			>
 				<Typography variant="body2" color="text.secondary" textAlign="center">
-					{status}
+					{statusKey ? t(statusKey) : ''}
 				</Typography>
 			</Box>
 		);
@@ -306,7 +309,7 @@ const BookletSheetPreview = () => {
 						<Box
 							component="img"
 							src={layer.strips.page}
-							alt={`Page ${layer.pageNumber}`}
+							alt={t('pageAlt', { n: layer.pageNumber })}
 							sx={{
 								width: '100%',
 								height: '100%',
@@ -317,7 +320,7 @@ const BookletSheetPreview = () => {
 					) : (
 						<Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
 							<Typography variant="caption" color="text.secondary">
-								Blank
+								{t('blankPage')}
 							</Typography>
 						</Box>
 					)}
@@ -342,9 +345,9 @@ const BookletSheetPreview = () => {
 				gap: 1,
 			}}
 		>
-			{error && (
+			{errorKey && (
 				<Typography variant="body2" color="error">
-					{error}
+					{t(errorKey)}
 				</Typography>
 			)}
 			<Box

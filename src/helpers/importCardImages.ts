@@ -3,8 +3,8 @@ import type {
 	CardDeckItem,
 	CardImageAsset,
 	CardsLayoutSettings,
-	DuplexMode,
 } from '../cards/types';
+import { normalizeDuplexMode } from './pairCardFaces';
 
 export const CARD_IMAGE_ACCEPT =
 	'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';
@@ -61,20 +61,13 @@ export const createCardImageAsset = (file: File): CardImageAsset => ({
 	file,
 });
 
-const usesSharedBack = (mode: DuplexMode): boolean =>
-	mode === 'same-back' || mode === 'n-fronts-one-back';
+const copyCardImageAsset = (asset: CardImageAsset): CardImageAsset =>
+	createCardImageAsset(asset.file);
 
 const createFrontItem = (file: File): CardDeckItem => ({
 	id: createCardId(),
 	front: createCardImageAsset(file),
 	back: null,
-	copies: 1,
-});
-
-const createBackOnlyItem = (file: File): CardDeckItem => ({
-	id: createCardId(),
-	front: null,
-	back: createCardImageAsset(file),
 	copies: 1,
 });
 
@@ -84,40 +77,85 @@ export const importCardFronts = (
 	files: File[]
 ): CardDeckItem[] => [...deck, ...files.map(createFrontItem)];
 
-const fillMissingItemBacks = (
+const urlUsedElsewhere = (
 	deck: CardDeckItem[],
-	files: File[]
-): { deck: CardDeckItem[]; used: number } => {
-	if (files.length === 0) return { deck, used: 0 };
-	let fileIndex = 0;
-	const nextDeck = deck.map((item) => {
-		if (item.back || fileIndex >= files.length) return item;
-		const file = files[fileIndex];
-		fileIndex += 1;
-		return { ...item, back: createCardImageAsset(file) };
-	});
-	return { deck: nextDeck, used: fileIndex };
-};
+	url: string,
+	skipItemId?: string
+): boolean =>
+	deck.some(
+		(item) =>
+			item.id !== skipItemId &&
+			(item.front?.url === url || item.back?.url === url)
+	);
 
-const assignBacksInOrder = (
+/** Replace one card's front image. Callers must revoke every URL in `revokedUrls`. */
+export const setCardFrontImage = (
 	deck: CardDeckItem[],
-	files: File[]
+	itemId: string,
+	file: File
 ): { deck: CardDeckItem[]; revokedUrls: string[] } => {
 	const revokedUrls: string[] = [];
-	const nextDeck = deck.map((item, index) => {
-		const file = files[index];
-		if (!file) return item;
-		if (item.back?.url) revokedUrls.push(item.back.url);
+	const nextDeck = deck.map((item) => {
+		if (item.id !== itemId) return item;
+		if (item.front?.url && !urlUsedElsewhere(deck, item.front.url, item.id)) {
+			revokedUrls.push(item.front.url);
+		}
+		return { ...item, front: createCardImageAsset(file) };
+	});
+	return { deck: nextDeck, revokedUrls };
+};
+
+/** Replace one card's back image. Callers must revoke every URL in `revokedUrls`. */
+export const setCardBackImage = (
+	deck: CardDeckItem[],
+	itemId: string,
+	file: File
+): { deck: CardDeckItem[]; revokedUrls: string[] } => {
+	const revokedUrls: string[] = [];
+	const nextDeck = deck.map((item) => {
+		if (item.id !== itemId) return item;
+		if (item.back?.url && !urlUsedElsewhere(deck, item.back.url, item.id)) {
+			revokedUrls.push(item.back.url);
+		}
 		return { ...item, back: createCardImageAsset(file) };
 	});
-	for (let index = deck.length; index < files.length; index += 1) {
-		nextDeck.push(createBackOnlyItem(files[index]));
-	}
 	return { deck: nextDeck, revokedUrls };
 };
 
 /**
- * Apply dropped or picked back images according to the current duplex mode.
+ * Give every card its own copy of the shared back so Different backs can
+ * keep the image that was already showing and replace it per card.
+ * Callers must revoke every URL in `revokedUrls`.
+ */
+export const assignSharedBackToCards = (
+	deck: CardDeckItem[],
+	sharedBack: CardImageAsset | null
+): { deck: CardDeckItem[]; revokedUrls: string[] } => {
+	if (!sharedBack) return { deck, revokedUrls: [] };
+
+	const nextDeck = deck.map((item) => ({
+		...item,
+		back: copyCardImageAsset(sharedBack),
+	}));
+	const keptUrls = new Set<string>([sharedBack.url]);
+	for (const item of nextDeck) {
+		if (item.front?.url) keptUrls.add(item.front.url);
+		if (item.back?.url) keptUrls.add(item.back.url);
+	}
+
+	const revokedUrls: string[] = [];
+	for (const item of deck) {
+		const url = item.back?.url;
+		if (!url || keptUrls.has(url) || revokedUrls.includes(url)) continue;
+		revokedUrls.push(url);
+		keptUrls.add(url);
+	}
+
+	return { deck: nextDeck, revokedUrls };
+};
+
+/**
+ * Apply a shared back image. Extra files are ignored.
  * Callers must revoke every URL in `revokedUrls`.
  */
 export const importCardBacks = (
@@ -125,38 +163,26 @@ export const importCardBacks = (
 	layout: CardsLayoutSettings,
 	files: File[]
 ): ImportCardBacksResult => {
-	if (files.length === 0) {
+	const mode = normalizeDuplexMode(layout.duplexMode);
+	if (files.length === 0 || mode !== 'same-back') {
 		return {
 			deck,
 			layout,
 			revokedUrls: [],
 			importedCount: 0,
-			unusedCount: 0,
+			unusedCount: files.length,
 		};
 	}
 
-	if (usesSharedBack(layout.duplexMode)) {
-		const revokedUrls: string[] = [];
-		if (layout.sharedBack?.url) revokedUrls.push(layout.sharedBack.url);
-		const sharedBack = createCardImageAsset(files[0]);
-		const extras = files.slice(1);
-		const filled = fillMissingItemBacks(deck, extras);
-		return {
-			deck: filled.deck,
-			layout: { ...layout, sharedBack },
-			revokedUrls,
-			importedCount: 1 + filled.used,
-			unusedCount: extras.length - filled.used,
-		};
-	}
-
-	const assigned = assignBacksInOrder(deck, files);
+	const revokedUrls: string[] = [];
+	if (layout.sharedBack?.url) revokedUrls.push(layout.sharedBack.url);
+	const sharedBack = createCardImageAsset(files[0]);
 	return {
-		deck: assigned.deck,
-		layout,
-		revokedUrls: assigned.revokedUrls,
-		importedCount: files.length,
-		unusedCount: 0,
+		deck,
+		layout: { ...layout, sharedBack },
+		revokedUrls,
+		importedCount: 1,
+		unusedCount: Math.max(0, files.length - 1),
 	};
 };
 

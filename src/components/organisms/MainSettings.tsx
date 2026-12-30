@@ -7,8 +7,10 @@ import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import { resetAlignmentDelta } from '../../helpers/resetAlignmentDelta';
 import { resetPreviewSession } from '../../helpers/resetPreviewSession';
+import { useI18n } from '../../i18n/useI18n';
 
 const MainSettings = () => {
+	const { t } = useI18n();
 	const store = useStore();
 	const [pdf, setPdf] = useMainPDFAtom();
 	const [, setOffset] = useOffsetAtom();
@@ -25,8 +27,9 @@ const MainSettings = () => {
 	return (
 		<>
 			<PdfPickerInput
-				buttonText={pdf ? 'Replace' : 'Choose file'}
-				inputLabel="Document"
+				buttonText={pdf ? t('replace') : t('chooseFileButton')}
+				inputLabel={t('document')}
+				help={t('mainPdfHelp')}
 				onFile={handleFile}
 			/>
 			<Typography
@@ -34,7 +37,7 @@ const MainSettings = () => {
 				color="text.secondary"
 				sx={{ mt: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
 			>
-				{pdf?.file.name ?? 'No document selected'}
+				{pdf?.file.name ?? t('noDocumentSelected')}
 			</Typography>
 		</>
 	);

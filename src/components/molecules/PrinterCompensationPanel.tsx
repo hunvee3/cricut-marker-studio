@@ -8,7 +8,6 @@ import {
 	TextField,
 	ToggleButton,
 	ToggleButtonGroup,
-	Tooltip,
 	Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -21,21 +20,24 @@ import {
 	type PageTransform,
 	type PrinterCompensationSettings,
 } from '../../store/atoms/printerTransformAtom';
+import FieldWithHelp, { HelpLabel } from '../atoms/FieldWithHelp';
 import { accents, sectionCardSx } from '../../theme/accents';
 import PrinterCalibrationSheetDialog from './PrinterCalibrationSheetDialog';
+import { useI18n } from '../../i18n/useI18n';
+import type { MessageKey } from '../../i18n/messages';
 
 type GroupKey = keyof PrinterCompensationSettings;
 
 const fieldConfigs: {
 	key: keyof PageTransform;
-	label: string;
+	labelKey: MessageKey;
 	unit: string;
-	tip: string;
+	tipKey: MessageKey;
 }[] = [
-	{ key: 'offsetXMm', label: 'X', unit: 'mm', tip: 'Offset X — negative left, positive right' },
-	{ key: 'offsetYMm', label: 'Y', unit: 'mm', tip: 'Offset Y — negative up, positive down' },
-	{ key: 'rotationDeg', label: 'Rot', unit: '°', tip: 'Rotation — positive counter-clockwise, top-left pivot' },
-	{ key: 'skewMm', label: 'Skew', unit: 'mm', tip: 'Skew — top fixed; negative bottom left, positive right' },
+	{ key: 'offsetXMm', labelKey: 'offsetX', unit: 'mm', tipKey: 'offsetXHelp' },
+	{ key: 'offsetYMm', labelKey: 'offsetY', unit: 'mm', tipKey: 'offsetYHelp' },
+	{ key: 'rotationDeg', labelKey: 'rotationShort', unit: '°', tipKey: 'rotationHelp' },
+	{ key: 'skewMm', labelKey: 'skew', unit: 'mm', tipKey: 'skewHelp' },
 ];
 
 const parseField = (raw: string): number => {
@@ -45,6 +47,7 @@ const parseField = (raw: string): number => {
 };
 
 const PrinterCompensationPanel = () => {
+	const { t } = useI18n();
 	const [printerTransform, setPrinterTransform] = usePrinterTransformAtom();
 	const [mainPdf] = useMainPDFAtom();
 	const [group, setGroup] = useState<GroupKey>('odd');
@@ -108,7 +111,7 @@ const PrinterCompensationPanel = () => {
 						variant="subtitle2"
 						sx={{ fontWeight: 700, lineHeight: 1.2, transition: 'color 120ms' }}
 					>
-						Printer compensation
+						{t('printerCompensation')}
 					</Typography>
 				</Box>
 				{activeTotal > 0 && !open && (
@@ -128,7 +131,7 @@ const PrinterCompensationPanel = () => {
 				)}
 				<IconButton
 					size="small"
-					aria-label={open ? 'Collapse printer compensation' : 'Expand printer compensation'}
+					aria-label={open ? t('collapsePrinterCompensation') : t('expandPrinterCompensation')}
 					onClick={(e) => {
 						e.stopPropagation();
 						setOpen((v) => !v);
@@ -170,10 +173,16 @@ const PrinterCompensationPanel = () => {
 						}}
 					>
 						<ToggleButton value="odd">
-							Odd{activeCount('odd') ? ` · ${activeCount('odd')}` : ''}
+							<HelpLabel
+								label={`${t('oddPages')}${activeCount('odd') ? ` · ${activeCount('odd')}` : ''}`}
+								help={t('oddPagesHelp')}
+							/>
 						</ToggleButton>
 						<ToggleButton value="even">
-							Even{activeCount('even') ? ` · ${activeCount('even')}` : ''}
+							<HelpLabel
+								label={`${t('evenPages')}${activeCount('even') ? ` · ${activeCount('even')}` : ''}`}
+								help={t('evenPagesHelp')}
+							/>
 						</ToggleButton>
 					</ToggleButtonGroup>
 
@@ -184,12 +193,13 @@ const PrinterCompensationPanel = () => {
 							gap: 0.75,
 						}}
 					>
-						{fieldConfigs.map(({ key, label, unit, tip }) => (
-							<Tooltip key={key} title={tip} enterDelay={350} placement="top">
+						{fieldConfigs.map(({ key, labelKey, unit, tipKey }) => (
+							<FieldWithHelp key={key} label={t(labelKey)} help={t(tipKey)}>
 								<TextField
-									label={label}
+									label={t(labelKey)}
 									type="number"
 									size="small"
+									fullWidth
 									value={printerTransform[group][key]}
 									onChange={(e) => updateField(key, e.target.value)}
 									inputProps={{ step: 0.1 }}
@@ -211,7 +221,7 @@ const PrinterCompensationPanel = () => {
 										'& input': { py: 0.85 },
 									}}
 								/>
-							</Tooltip>
+							</FieldWithHelp>
 						))}
 					</Box>
 					<Box
@@ -235,7 +245,7 @@ const PrinterCompensationPanel = () => {
 								'&:hover': { bgcolor: tone.accent, filter: 'brightness(0.92)' },
 							}}
 						>
-							Print calibration sheet
+							{t('printCalibrationSheet')}
 						</Button>
 						<Button
 							variant="outlined"
@@ -251,7 +261,7 @@ const PrinterCompensationPanel = () => {
 								},
 							}}
 						>
-							Clear all
+							{t('clearAll')}
 						</Button>
 					</Box>
 				</Box>

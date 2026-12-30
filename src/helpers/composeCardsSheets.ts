@@ -1,5 +1,7 @@
 import type {
+	CardBleedMode,
 	CardImageAsset,
+	CardImageFit,
 	CardSlotRect,
 	CardsLayoutSettings,
 	CardsPageLayout,
@@ -12,6 +14,7 @@ import {
 import { nonNegativeMm } from './cardSizes';
 import {
 	computeCardCutMarks,
+	normalizeCutMarkColor,
 	type CardCutMarkPrimitive,
 } from './cardCutMarks';
 import {
@@ -31,6 +34,10 @@ export type CardsSheetPlacement = {
 	bleedMm: number;
 	asset: CardImageAsset | null;
 	mirrorX: boolean;
+	/** Full trim-plus-bleed box used to place the artwork. */
+	fitBox: CardSlotRect;
+	/** Visible bleed box, limited so neighbouring cards do not overlap. */
+	clipBox: CardSlotRect;
 };
 
 export type CardsComposedPage = {
@@ -38,6 +45,7 @@ export type CardsComposedPage = {
 	pageHeightMm: number;
 	backgroundColor: string;
 	outerFrame: boolean;
+	cutMarkColor: string;
 	bleedMm: number;
 	side: CardsSheetSide;
 	sheetIndex: number;
@@ -76,6 +84,71 @@ export const hexToRgb01 = (
 	};
 };
 
+const NEIGHBOR_EPS_MM = 0.05;
+
+const rangesOverlap = (
+	a0: number,
+	a1: number,
+	b0: number,
+	b1: number
+): boolean => a0 < b1 - NEIGHBOR_EPS_MM && b0 < a1 - NEIGHBOR_EPS_MM;
+
+const sameRect = (a: CardSlotRect, b: CardSlotRect): boolean =>
+	Math.abs(a.xMm - b.xMm) <= NEIGHBOR_EPS_MM &&
+	Math.abs(a.yMm - b.yMm) <= NEIGHBOR_EPS_MM &&
+	Math.abs(a.widthMm - b.widthMm) <= NEIGHBOR_EPS_MM &&
+	Math.abs(a.heightMm - b.heightMm) <= NEIGHBOR_EPS_MM;
+
+const allowedBleedTowardNeighbors = (
+	trim: CardSlotRect,
+	bleedMm: number,
+	neighbors: readonly CardSlotRect[]
+): { left: number; right: number; top: number; bottom: number } => {
+	let left = bleedMm;
+	let right = bleedMm;
+	let top = bleedMm;
+	let bottom = bleedMm;
+	const trimRight = trim.xMm + trim.widthMm;
+	const trimBottom = trim.yMm + trim.heightMm;
+
+	for (const other of neighbors) {
+		if (sameRect(trim, other)) continue;
+		const otherRight = other.xMm + other.widthMm;
+		const otherBottom = other.yMm + other.heightMm;
+		const verticalOverlap = rangesOverlap(
+			trim.yMm,
+			trimBottom,
+			other.yMm,
+			otherBottom
+		);
+		const horizontalOverlap = rangesOverlap(
+			trim.xMm,
+			trimRight,
+			other.xMm,
+			otherRight
+		);
+
+		if (verticalOverlap && other.xMm >= trimRight - NEIGHBOR_EPS_MM) {
+			const gap = other.xMm - trimRight;
+			right = Math.min(right, Math.max(0, gap / 2));
+		}
+		if (verticalOverlap && otherRight <= trim.xMm + NEIGHBOR_EPS_MM) {
+			const gap = trim.xMm - otherRight;
+			left = Math.min(left, Math.max(0, gap / 2));
+		}
+		if (horizontalOverlap && other.yMm >= trimBottom - NEIGHBOR_EPS_MM) {
+			const gap = other.yMm - trimBottom;
+			bottom = Math.min(bottom, Math.max(0, gap / 2));
+		}
+		if (horizontalOverlap && otherBottom <= trim.yMm + NEIGHBOR_EPS_MM) {
+			const gap = trim.yMm - otherBottom;
+			top = Math.min(top, Math.max(0, gap / 2));
+		}
+	}
+
+	return { left, right, top, bottom };
+};
+
 export const bleedBox = (
 	trim: CardSlotRect,
 	bleedMm: number,
@@ -95,21 +168,67 @@ export const bleedBox = (
 	};
 };
 
-/** Cover-fit `image` into `box`. Overflow is clipped by the caller. */
-export const coverFitRect = (
+/** Bleed box that stops halfway across the gap toward neighbouring cards. */
+export const visibleBleedBox = (
+	trim: CardSlotRect,
+	bleedMm: number,
+	pageWidthMm: number,
+	pageHeightMm: number,
+	neighbors: readonly CardSlotRect[]
+): CardSlotRect => {
+	const bleed = nonNegativeMm(bleedMm);
+	const allowed = allowedBleedTowardNeighbors(trim, bleed, neighbors);
+	const left = Math.max(0, trim.xMm - allowed.left);
+	const top = Math.max(0, trim.yMm - allowed.top);
+	const right = Math.min(pageWidthMm, trim.xMm + trim.widthMm + allowed.right);
+	const bottom = Math.min(
+		pageHeightMm,
+		trim.yMm + trim.heightMm + allowed.bottom
+	);
+	return {
+		xMm: left,
+		yMm: top,
+		widthMm: Math.max(0, right - left),
+		heightMm: Math.max(0, bottom - top),
+	};
+};
+
+const IMAGE_FITS: readonly CardImageFit[] = ['stretch', 'crop', 'fit'];
+
+export const isCardImageFit = (value: string): value is CardImageFit =>
+	IMAGE_FITS.includes(value as CardImageFit);
+
+export const normalizeCardImageFit = (value: unknown): CardImageFit =>
+	typeof value === 'string' && isCardImageFit(value) ? value : 'stretch';
+
+const BLEED_MODES: readonly CardBleedMode[] = ['scale', 'expand'];
+
+export const isCardBleedMode = (value: string): value is CardBleedMode =>
+	BLEED_MODES.includes(value as CardBleedMode);
+
+export const normalizeCardBleedMode = (value: unknown): CardBleedMode =>
+	typeof value === 'string' && isCardBleedMode(value) ? value : 'scale';
+
+export const cssObjectFitForImageFit = (
+	fit: CardImageFit
+): 'fill' | 'cover' | 'contain' => {
+	if (fit === 'crop') return 'cover';
+	if (fit === 'fit') return 'contain';
+	return 'fill';
+};
+
+export const svgPreserveAspectRatioForImageFit = (fit: CardImageFit): string => {
+	if (fit === 'crop') return 'xMidYMid slice';
+	if (fit === 'fit') return 'xMidYMid meet';
+	return 'none';
+};
+
+const scaleFitRect = (
 	imageWidth: number,
 	imageHeight: number,
-	box: CardSlotRect
+	box: CardSlotRect,
+	scale: number
 ): CardSlotRect => {
-	if (
-		!(imageWidth > 0) ||
-		!(imageHeight > 0) ||
-		!(box.widthMm > 0) ||
-		!(box.heightMm > 0)
-	) {
-		return { ...box };
-	}
-	const scale = Math.max(box.widthMm / imageWidth, box.heightMm / imageHeight);
 	const widthMm = imageWidth * scale;
 	const heightMm = imageHeight * scale;
 	return {
@@ -119,6 +238,36 @@ export const coverFitRect = (
 		heightMm,
 	};
 };
+
+/** Place `image` into `box` using stretch, crop, or fit. Overflow is clipped by the caller. */
+export const fitImageRect = (
+	imageWidth: number,
+	imageHeight: number,
+	box: CardSlotRect,
+	fit: CardImageFit = 'stretch'
+): CardSlotRect => {
+	if (
+		!(imageWidth > 0) ||
+		!(imageHeight > 0) ||
+		!(box.widthMm > 0) ||
+		!(box.heightMm > 0) ||
+		fit === 'stretch'
+	) {
+		return { ...box };
+	}
+	const scale =
+		fit === 'crop'
+			? Math.max(box.widthMm / imageWidth, box.heightMm / imageHeight)
+			: Math.min(box.widthMm / imageWidth, box.heightMm / imageHeight);
+	return scaleFitRect(imageWidth, imageHeight, box, scale);
+};
+
+/** Cover-fit `image` into `box`. Overflow is clipped by the caller. */
+export const coverFitRect = (
+	imageWidth: number,
+	imageHeight: number,
+	box: CardSlotRect
+): CardSlotRect => fitImageRect(imageWidth, imageHeight, box, 'crop');
 
 export const inferSlotColumns = (slots: readonly CardSlotRect[]): number => {
 	if (slots.length === 0) return 1;
@@ -173,6 +322,13 @@ const gutterfoldBackDraw = (
 	};
 };
 
+const emptyBox = (slot: CardSlotRect): CardSlotRect => ({
+	xMm: slot.xMm,
+	yMm: slot.yMm,
+	widthMm: slot.widthMm,
+	heightMm: slot.heightMm,
+});
+
 const placeFront = (
 	slot: CardSlotRect,
 	asset: CardImageAsset | null,
@@ -183,6 +339,8 @@ const placeFront = (
 	bleedMm,
 	asset,
 	mirrorX: false,
+	fitBox: emptyBox(slot),
+	clipBox: emptyBox(slot),
 });
 
 const placeDuplexBack = (
@@ -196,6 +354,8 @@ const placeDuplexBack = (
 	bleedMm,
 	asset,
 	mirrorX: true,
+	fitBox: emptyBox(slot),
+	clipBox: emptyBox(slot),
 });
 
 const placeGutterfoldBack = (
@@ -209,7 +369,33 @@ const placeGutterfoldBack = (
 	bleedMm,
 	asset,
 	mirrorX: false,
+	fitBox: emptyBox(slot),
+	clipBox: emptyBox(slot),
 });
+
+const withBleedBoxes = (
+	placements: CardsSheetPlacement[],
+	pageWidthMm: number,
+	pageHeightMm: number
+): CardsSheetPlacement[] => {
+	const neighbors = placements.map((placement) => placement.draw);
+	return placements.map((placement) => ({
+		...placement,
+		fitBox: bleedBox(
+			placement.draw,
+			placement.bleedMm,
+			pageWidthMm,
+			pageHeightMm
+		),
+		clipBox: visibleBleedBox(
+			placement.draw,
+			placement.bleedMm,
+			pageWidthMm,
+			pageHeightMm,
+			neighbors
+		),
+	}));
+};
 
 const cutMarksFor = (
 	page: CardsPageLayout,
@@ -235,6 +421,7 @@ const pageShell = (
 	pageHeightMm: page.pageHeightMm,
 	backgroundColor: normalizeBackgroundColor(settings.backgroundColor),
 	outerFrame: Boolean(settings.outerFrame),
+	cutMarkColor: normalizeCutMarkColor(settings.cutMarkColor),
 	bleedMm: nonNegativeMm(settings.bleedMm),
 	side,
 	sheetIndex,
@@ -307,15 +494,19 @@ export const composeCardsSheets = (
 					settings,
 					'combined',
 					sheetIndex,
-					placements,
+					withBleedBoxes(placements, page.pageWidthMm, page.pageHeightMm),
 					page.slots
 				)
 			);
 			return;
 		}
 
-		const frontPlacements = page.slots.map((slot, index) =>
-			placeFront(slot, faces[index]?.front ?? null, bleedMm)
+		const frontPlacements = withBleedBoxes(
+			page.slots.map((slot, index) =>
+				placeFront(slot, faces[index]?.front ?? null, bleedMm)
+			),
+			page.pageWidthMm,
+			page.pageHeightMm
 		);
 		pages.push(
 			pageShell(
@@ -332,8 +523,12 @@ export const composeCardsSheets = (
 
 		const cols = columnsForMirror(settings, page.slots);
 		const mirrored = mirrorBackSlotsForLongEdge(page.slots, cols);
-		const backPlacements = mirrored.map((slot, index) =>
-			placeDuplexBack(slot, faces[index]?.back ?? null, settings, bleedMm)
+		const backPlacements = withBleedBoxes(
+			mirrored.map((slot, index) =>
+				placeDuplexBack(slot, faces[index]?.back ?? null, settings, bleedMm)
+			),
+			page.pageWidthMm,
+			page.pageHeightMm
 		);
 		pages.push(
 			pageShell(

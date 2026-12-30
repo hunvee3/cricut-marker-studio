@@ -1,0 +1,60 @@
+import { atom, useAtom } from 'jotai';
+
+export type Locale = 'en' | 'es';
+export type ColorMode = 'light' | 'dark';
+
+const LOCALE_KEY = 'pnp-mate.locale';
+const COLOR_MODE_KEY = 'pnp-mate.colorMode';
+
+const readStored = (key: string): string | null => {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+};
+
+const writeStored = (key: string, value: string) => {
+	try {
+		localStorage.setItem(key, value);
+	} catch {
+		/* ignore quota / private mode */
+	}
+};
+
+export const detectLocale = (): Locale => {
+	const stored = readStored(LOCALE_KEY);
+	if (stored === 'en' || stored === 'es') return stored;
+	return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
+};
+
+const detectColorMode = (): ColorMode => {
+	const stored = readStored(COLOR_MODE_KEY);
+	if (stored === 'light' || stored === 'dark') return stored;
+	return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+export const localeAtom = atom<Locale>(detectLocale());
+export const colorModeAtom = atom<ColorMode>(detectColorMode());
+
+export const useLocaleAtom = () => {
+	const [locale, setLocale] = useAtom(localeAtom);
+	return [
+		locale,
+		(next: Locale) => {
+			writeStored(LOCALE_KEY, next);
+			setLocale(next);
+		},
+	] as const;
+};
+
+export const useColorModeAtom = () => {
+	const [colorMode, setColorMode] = useAtom(colorModeAtom);
+	return [
+		colorMode,
+		(next: ColorMode) => {
+			writeStored(COLOR_MODE_KEY, next);
+			setColorMode(next);
+		},
+	] as const;
+};

@@ -9,7 +9,8 @@ export type CardGridInput = {
 	cardHeightMm: number;
 	bleedMm: number;
 	marginMm: number;
-	gapMm: number;
+	gapXMm: number;
+	gapYMm: number;
 	pageWidthMm?: number;
 	pageHeightMm?: number;
 };
@@ -56,14 +57,14 @@ export const computeCardGrid = (input: CardGridInput): CardGridResult => {
 			input.cardWidthMm,
 			input.bleedMm,
 			input.marginMm,
-			input.gapMm
+			input.gapXMm
 		),
 		rows: maxCardsAlongAxis(
 			pageHeightMm,
 			input.cardHeightMm,
 			input.bleedMm,
 			input.marginMm,
-			input.gapMm
+			input.gapYMm
 		),
 	};
 };

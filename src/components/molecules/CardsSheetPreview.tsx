@@ -1,27 +1,50 @@
-import { useMemo, useRef, useState } from 'react';
-import { Box, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+	Box,
+	Button,
+	IconButton,
+	Stack,
+	ToggleButton,
+	ToggleButtonGroup,
+	Typography,
+} from '@mui/material';
+import ZoomInOutlinedIcon from '@mui/icons-material/ZoomInOutlined';
+import ZoomOutOutlinedIcon from '@mui/icons-material/ZoomOutOutlined';
+import { HelpLabel } from '../atoms/FieldWithHelp';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
 import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
 import {
-	bleedBox,
 	composeCardsSheets,
+	cssObjectFitForImageFit,
+	normalizeCardBleedMode,
+	normalizeCardImageFit,
 	type CardsComposedPage,
 	type CardsSheetPlacement,
 } from '../../helpers/composeCardsSheets';
 import {
-	CUT_MARK_CSS,
-	CUT_MARK_STROKE_MM,
-} from '../../helpers/cardCutMarks';
-import { useElementWidth } from '../../hooks/useElementWidth';
+	buildCardBleedStripUrls,
+	expandBleedInsets,
+	type CardBleedStripUrls,
+} from '../../helpers/cardBleedStrips';
+import { CUT_MARK_STROKE_MM } from '../../helpers/cardCutMarks';
+import { useElementSize } from '../../hooks/useElementWidth';
+import type { CardBleedMode } from '../../cards/types';
+import { useI18n } from '../../i18n/useI18n';
 
 /** MUI `sx` treats bare numbers as theme spacing — always pass CSS pixels as strings. */
 const px = (n: number) => `${n}px`;
 
 const FRAME_CSS = 'rgb(51, 51, 51)';
 const FRAME_STROKE_MM = 0.2;
+const PREVIEW_ZOOM_MIN = 0.5;
+const PREVIEW_ZOOM_MAX = 6;
+const PREVIEW_ZOOM_STEP = 0.25;
 
 type PreviewSide = 'front' | 'back';
+
+const clampPreviewZoom = (value: number): number =>
+	Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, value));
 
 const placementTransform = (placement: CardsSheetPlacement): string => {
 	const parts: string[] = [];
@@ -32,16 +55,161 @@ const placementTransform = (placement: CardsSheetPlacement): string => {
 	return parts.join(' ');
 };
 
+const stretchStrip = (
+	src: string | undefined,
+	box: { left: number; top: number; width: number; height: number }
+) => {
+	if (!src || box.width <= 0 || box.height <= 0) return null;
+	return (
+		<Box
+			component="img"
+			src={src}
+			alt=""
+			sx={{
+				position: 'absolute',
+				left: px(box.left),
+				top: px(box.top),
+				width: px(box.width),
+				height: px(box.height),
+				objectFit: 'fill',
+				display: 'block',
+				pointerEvents: 'none',
+				userSelect: 'none',
+			}}
+		/>
+	);
+};
+
+const ExpandPlacementArt = ({
+	placement,
+	scale,
+	objectFit,
+	strips,
+}: {
+	placement: CardsSheetPlacement;
+	scale: number;
+	objectFit: 'fill' | 'cover' | 'contain';
+	strips: CardBleedStripUrls | undefined;
+}) => {
+	const clip = placement.clipBox;
+	const draw = placement.draw;
+	const insets = expandBleedInsets(draw, clip);
+	const drawLeft = (draw.xMm - clip.xMm) * scale;
+	const drawTop = (draw.yMm - clip.yMm) * scale;
+	const drawW = draw.widthMm * scale;
+	const drawH = draw.heightMm * scale;
+	const left = insets.left * scale;
+	const right = insets.right * scale;
+	const top = insets.top * scale;
+	const bottom = insets.bottom * scale;
+
+	if (!placement.asset) {
+		return (
+			<Box
+				sx={{
+					position: 'absolute',
+					inset: 0,
+					bgcolor: 'rgba(28, 25, 22, 0.04)',
+				}}
+			/>
+		);
+	}
+
+	return (
+		<>
+			{stretchStrip(strips?.left, {
+				left: drawLeft - left,
+				top: drawTop,
+				width: left,
+				height: drawH,
+			})}
+			{stretchStrip(strips?.right, {
+				left: drawLeft + drawW,
+				top: drawTop,
+				width: right,
+				height: drawH,
+			})}
+			{stretchStrip(strips?.top, {
+				left: drawLeft,
+				top: drawTop - top,
+				width: drawW,
+				height: top,
+			})}
+			{stretchStrip(strips?.bottom, {
+				left: drawLeft,
+				top: drawTop + drawH,
+				width: drawW,
+				height: bottom,
+			})}
+			{stretchStrip(strips?.topLeft, {
+				left: drawLeft - left,
+				top: drawTop - top,
+				width: left,
+				height: top,
+			})}
+			{stretchStrip(strips?.topRight, {
+				left: drawLeft + drawW,
+				top: drawTop - top,
+				width: right,
+				height: top,
+			})}
+			{stretchStrip(strips?.bottomLeft, {
+				left: drawLeft - left,
+				top: drawTop + drawH,
+				width: left,
+				height: bottom,
+			})}
+			{stretchStrip(strips?.bottomRight, {
+				left: drawLeft + drawW,
+				top: drawTop + drawH,
+				width: right,
+				height: bottom,
+			})}
+			<Box
+				sx={{
+					position: 'absolute',
+					left: px(drawLeft),
+					top: px(drawTop),
+					width: px(drawW),
+					height: px(drawH),
+					overflow: 'hidden',
+				}}
+			>
+				<Box
+					component="img"
+					src={placement.asset.url}
+					alt={placement.asset.fileName}
+					sx={{
+						width: '100%',
+						height: '100%',
+						objectFit,
+						display: 'block',
+						pointerEvents: 'none',
+						userSelect: 'none',
+					}}
+				/>
+			</Box>
+		</>
+	);
+};
+
 const SheetPage = ({
 	page,
 	scale,
+	objectFit,
+	bleedMode,
+	stripsByAsset,
 }: {
 	page: CardsComposedPage;
 	scale: number;
+	objectFit: 'fill' | 'cover' | 'contain';
+	bleedMode: CardBleedMode;
+	stripsByAsset: Map<string, CardBleedStripUrls>;
 }) => {
 	const cssW = page.pageWidthMm * scale;
 	const cssH = page.pageHeightMm * scale;
 	const frameStroke = Math.max(1, FRAME_STROKE_MM * scale);
+	const expand = bleedMode === 'expand' && page.bleedMm > 0;
 
 	return (
 		<Box
@@ -58,13 +226,15 @@ const SheetPage = ({
 			}}
 		>
 			{page.placements.map((placement, index) => {
-				const clip = bleedBox(
-					placement.draw,
-					placement.bleedMm,
-					page.pageWidthMm,
-					page.pageHeightMm
-				);
+				const clip = placement.clipBox;
+				const fit = placement.fitBox;
 				const transform = placementTransform(placement);
+				const originX =
+					(placement.draw.xMm + placement.draw.widthMm / 2 - clip.xMm) *
+					scale;
+				const originY =
+					(placement.draw.yMm + placement.draw.heightMm / 2 - clip.yMm) *
+					scale;
 				return (
 					<Box
 						key={`${placement.trim.xMm}-${placement.trim.yMm}-${index}`}
@@ -75,32 +245,64 @@ const SheetPage = ({
 							width: px(clip.widthMm * scale),
 							height: px(clip.heightMm * scale),
 							overflow: 'hidden',
-							transform: transform || undefined,
-							transformOrigin: 'center center',
 						}}
 					>
-						{placement.asset ? (
+						{expand ? (
 							<Box
-								component="img"
-								src={placement.asset.url}
-								alt={placement.asset.fileName}
 								sx={{
-									width: '100%',
-									height: '100%',
-									objectFit: 'cover',
-									display: 'block',
-									pointerEvents: 'none',
-									userSelect: 'none',
+									position: 'absolute',
+									inset: 0,
+									transform: transform || undefined,
+									transformOrigin: `${originX}px ${originY}px`,
 								}}
-							/>
+							>
+								<ExpandPlacementArt
+									placement={placement}
+									scale={scale}
+									objectFit={objectFit}
+									strips={
+										placement.asset
+											? stripsByAsset.get(placement.asset.id)
+											: undefined
+									}
+								/>
+							</Box>
 						) : (
 							<Box
 								sx={{
-									width: '100%',
-									height: '100%',
-									bgcolor: 'rgba(28, 25, 22, 0.04)',
+									position: 'absolute',
+									left: px((fit.xMm - clip.xMm) * scale),
+									top: px((fit.yMm - clip.yMm) * scale),
+									width: px(fit.widthMm * scale),
+									height: px(fit.heightMm * scale),
+									transform: transform || undefined,
+									transformOrigin: `${originX - (fit.xMm - clip.xMm) * scale}px ${originY - (fit.yMm - clip.yMm) * scale}px`,
 								}}
-							/>
+							>
+								{placement.asset ? (
+									<Box
+										component="img"
+										src={placement.asset.url}
+										alt={placement.asset.fileName}
+										sx={{
+											width: '100%',
+											height: '100%',
+											objectFit,
+											display: 'block',
+											pointerEvents: 'none',
+											userSelect: 'none',
+										}}
+									/>
+								) : (
+									<Box
+										sx={{
+											width: '100%',
+											height: '100%',
+											bgcolor: 'rgba(28, 25, 22, 0.04)',
+										}}
+									/>
+								)}
+							</Box>
 						)}
 					</Box>
 				);
@@ -140,7 +342,7 @@ const SheetPage = ({
 						y1={mark.y1Mm}
 						x2={mark.x2Mm}
 						y2={mark.y2Mm}
-						stroke={CUT_MARK_CSS}
+						stroke={page.cutMarkColor}
 						strokeWidth={CUT_MARK_STROKE_MM}
 						strokeLinecap="butt"
 					/>
@@ -150,12 +352,43 @@ const SheetPage = ({
 	);
 };
 
+const uniquePreviewAssets = (page: CardsComposedPage | undefined) => {
+	const seen = new Set<string>();
+	const assets: NonNullable<CardsSheetPlacement['asset']>[] = [];
+	if (!page) return assets;
+	for (const placement of page.placements) {
+		const asset = placement.asset;
+		if (!asset || seen.has(asset.id)) continue;
+		seen.add(asset.id);
+		assets.push(asset);
+	}
+	return assets;
+};
+
 const CardsSheetPreview = () => {
+	const { t } = useI18n();
 	const [deck] = useCardsDeckAtom();
 	const [layout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
 	const viewportRef = useRef<HTMLDivElement>(null);
+	const dragRef = useRef<{
+		pointerId: number;
+		x: number;
+		y: number;
+		panX: number;
+		panY: number;
+	} | null>(null);
 	const [side, setSide] = useState<PreviewSide>('front');
+	const [zoom, setZoom] = useState(1);
+	const [pan, setPan] = useState({ x: 0, y: 0 });
+	const [dragging, setDragging] = useState(false);
+	const zoomRef = useRef(zoom);
+	const panRef = useRef(pan);
+	zoomRef.current = zoom;
+	panRef.current = pan;
+	const [stripsByAsset, setStripsByAsset] = useState<
+		Map<string, CardBleedStripUrls>
+	>(new Map());
 
 	const composition = useMemo(
 		() => composeCardsSheets(deck, layout, advancedSlots),
@@ -163,7 +396,9 @@ const CardsSheetPreview = () => {
 	);
 
 	const empty = deck.length === 0;
-	const viewportWidth = useElementWidth(viewportRef, empty);
+	const viewportSize = useElementSize(viewportRef, empty);
+	const bleedMode = normalizeCardBleedMode(layout.bleedMode);
+	const imageFit = normalizeCardImageFit(layout.imageFit);
 
 	const firstFront = composition.pages.find(
 		(page) => page.sheetIndex === 0 && page.side !== 'back'
@@ -174,6 +409,115 @@ const CardsSheetPreview = () => {
 	const showToggle = Boolean(firstBack);
 	const activePage =
 		showToggle && side === 'back' ? firstBack : firstFront;
+	const pageWidthMm = activePage?.pageWidthMm ?? 210;
+	const pageHeightMm = activePage?.pageHeightMm ?? 297;
+	const fitScale = Math.min(
+		Math.max(0.2, (viewportSize.width - 24) / pageWidthMm),
+		Math.max(0.2, (viewportSize.height - 24) / pageHeightMm)
+	);
+	const scale = fitScale * zoom;
+
+	const zoomAt = (nextZoom: number, clientX?: number, clientY?: number) => {
+		const clamped = clampPreviewZoom(nextZoom);
+		const viewport = viewportRef.current;
+		if (
+			viewport &&
+			clientX != null &&
+			clientY != null &&
+			Math.abs(clamped - zoom) > 1e-6
+		) {
+			const rect = viewport.getBoundingClientRect();
+			const cx = clientX - rect.left - rect.width / 2;
+			const cy = clientY - rect.top - rect.height / 2;
+			const ratio = clamped / zoom;
+			setPan({
+				x: cx - (cx - pan.x) * ratio,
+				y: cy - (cy - pan.y) * ratio,
+			});
+		}
+		setZoom(clamped);
+		if (clamped === 1 && clientX == null) setPan({ x: 0, y: 0 });
+	};
+
+	useEffect(() => {
+		const el = viewportRef.current;
+		if (!el || empty) return;
+		const onWheel = (event: WheelEvent) => {
+			event.preventDefault();
+			const currentZoom = zoomRef.current;
+			const currentPan = panRef.current;
+			const direction = event.deltaY < 0 ? 1 : -1;
+			const clamped = clampPreviewZoom(
+				currentZoom + direction * PREVIEW_ZOOM_STEP
+			);
+			if (Math.abs(clamped - currentZoom) <= 1e-6) return;
+			const rect = el.getBoundingClientRect();
+			const cx = event.clientX - rect.left - rect.width / 2;
+			const cy = event.clientY - rect.top - rect.height / 2;
+			const ratio = clamped / currentZoom;
+			setPan({
+				x: cx - (cx - currentPan.x) * ratio,
+				y: cy - (cy - currentPan.y) * ratio,
+			});
+			setZoom(clamped);
+		};
+		el.addEventListener('wheel', onWheel, { passive: false });
+		return () => el.removeEventListener('wheel', onWheel);
+	}, [empty]);
+
+	useEffect(() => {
+		let cancelled = false;
+		if (bleedMode !== 'expand' || layout.bleedMm <= 0) {
+			setStripsByAsset(new Map());
+			return;
+		}
+
+		const frontPage = composition.pages.find(
+			(page) => page.sheetIndex === 0 && page.side !== 'back'
+		);
+		const backPage = composition.pages.find(
+			(page) => page.sheetIndex === 0 && page.side === 'back'
+		);
+		const assets = [
+			...uniquePreviewAssets(frontPage),
+			...uniquePreviewAssets(backPage),
+		];
+		const unique = new Map(assets.map((asset) => [asset.id, asset]));
+
+		const load = async () => {
+			const next = new Map<string, CardBleedStripUrls>();
+			for (const asset of unique.values()) {
+				try {
+					next.set(
+						asset.id,
+						await buildCardBleedStripUrls(
+							asset.url,
+							imageFit,
+							layout.backgroundColor,
+							layout.cardWidthMm,
+							layout.cardHeightMm
+						)
+					);
+				} catch (error) {
+					console.error(error);
+				}
+			}
+			if (!cancelled) setStripsByAsset(next);
+		};
+
+		void load();
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		bleedMode,
+		composition,
+		imageFit,
+		layout.backgroundColor,
+		layout.bleedMm,
+		layout.cardHeightMm,
+		layout.cardWidthMm,
+	]);
 
 	if (empty) {
 		return (
@@ -193,15 +537,11 @@ const CardsSheetPreview = () => {
 				}}
 			>
 				<Typography variant="body2" color="text.secondary" textAlign="center">
-					Import card images to preview the first sheet.
+					{t('importCardsToPreview')}
 				</Typography>
 			</Box>
 		);
 	}
-
-	const pageWidthMm = activePage?.pageWidthMm ?? 210;
-	const available = Math.max(120, viewportWidth);
-	const scale = Math.min(1, available / pageWidthMm);
 
 	return (
 		<Box
@@ -214,40 +554,142 @@ const CardsSheetPreview = () => {
 				gap: 1,
 			}}
 		>
-			{showToggle && (
-				<ToggleButtonGroup
-					exclusive
-					size="small"
-					value={side}
-					onChange={(_event, next: PreviewSide | null) => {
-						if (next) setSide(next);
-					}}
-					aria-label="Preview sheet side"
-					sx={{ alignSelf: 'flex-start' }}
-				>
-					<ToggleButton value="front">Front</ToggleButton>
-					<ToggleButton value="back">Back</ToggleButton>
-				</ToggleButtonGroup>
-			)}
+			<Stack
+				direction="row"
+				spacing={1}
+				alignItems="center"
+				justifyContent="space-between"
+				flexWrap="wrap"
+				useFlexGap
+			>
+				{showToggle ? (
+					<ToggleButtonGroup
+						exclusive
+						size="small"
+						value={side}
+						onChange={(_event, next: PreviewSide | null) => {
+							if (next) setSide(next);
+						}}
+						aria-label={t('previewSheetSide')}
+					>
+						<ToggleButton value="front">
+							<HelpLabel
+								label={t('front')}
+								help={t('frontHelp')}
+							/>
+						</ToggleButton>
+						<ToggleButton value="back">
+							<HelpLabel
+								label={t('back')}
+								help={t('backHelp')}
+							/>
+						</ToggleButton>
+					</ToggleButtonGroup>
+				) : (
+					<Box />
+				)}
+				<Stack direction="row" spacing={0.5} alignItems="center">
+					<IconButton
+						size="small"
+						aria-label={t('zoomOut')}
+						disabled={zoom <= PREVIEW_ZOOM_MIN}
+						onClick={() => zoomAt(zoom - PREVIEW_ZOOM_STEP)}
+					>
+						<ZoomOutOutlinedIcon fontSize="small" />
+					</IconButton>
+					<Typography
+						variant="caption"
+						sx={{ minWidth: 44, textAlign: 'center', fontWeight: 700 }}
+					>
+						{Math.round(zoom * 100)}%
+					</Typography>
+					<IconButton
+						size="small"
+						aria-label={t('zoomIn')}
+						disabled={zoom >= PREVIEW_ZOOM_MAX}
+						onClick={() => zoomAt(zoom + PREVIEW_ZOOM_STEP)}
+					>
+						<ZoomInOutlinedIcon fontSize="small" />
+					</IconButton>
+					<Button
+						size="small"
+						onClick={() => {
+							setZoom(1);
+							setPan({ x: 0, y: 0 });
+						}}
+					>
+						{t('fitPreview')}
+					</Button>
+				</Stack>
+			</Stack>
 			<Box
 				ref={viewportRef}
+				onPointerDown={(event) => {
+					if (event.button !== 0) return;
+					event.currentTarget.setPointerCapture(event.pointerId);
+					dragRef.current = {
+						pointerId: event.pointerId,
+						x: event.clientX,
+						y: event.clientY,
+						panX: pan.x,
+						panY: pan.y,
+					};
+					setDragging(true);
+				}}
+				onPointerMove={(event) => {
+					const drag = dragRef.current;
+					if (!drag || drag.pointerId !== event.pointerId) return;
+					setPan({
+						x: drag.panX + (event.clientX - drag.x),
+						y: drag.panY + (event.clientY - drag.y),
+					});
+				}}
+				onPointerUp={(event) => {
+					if (dragRef.current?.pointerId !== event.pointerId) return;
+					dragRef.current = null;
+					setDragging(false);
+				}}
+				onPointerCancel={() => {
+					dragRef.current = null;
+					setDragging(false);
+				}}
 				sx={{
 					flex: 1,
-					minHeight: { xs: 220, md: 0 },
+					minHeight: { xs: 280, md: 0 },
 					width: '100%',
-					overflow: 'auto',
-					WebkitOverflowScrolling: 'touch',
-					display: 'flex',
-					justifyContent: 'center',
-					alignItems: 'flex-start',
-					py: 1,
+					overflow: 'hidden',
+					position: 'relative',
+					borderRadius: 1,
+					bgcolor: 'rgba(27, 58, 75, 0.04)',
+					cursor: dragging ? 'grabbing' : 'grab',
+					touchAction: 'none',
+					userSelect: 'none',
 				}}
 			>
 				{activePage ? (
-					<SheetPage page={activePage} scale={scale} />
+					<Box
+						sx={{
+							position: 'absolute',
+							left: '50%',
+							top: '50%',
+							transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`,
+						}}
+					>
+						<SheetPage
+							page={activePage}
+							scale={scale}
+							objectFit={cssObjectFitForImageFit(imageFit)}
+							bleedMode={bleedMode}
+							stripsByAsset={stripsByAsset}
+						/>
+					</Box>
 				) : (
-					<Typography variant="body2" color="text.secondary">
-						Sheet preview unavailable.
+					<Typography
+						variant="body2"
+						color="text.secondary"
+						sx={{ p: 2 }}
+					>
+						{t('sheetPreviewUnavailable')}
 					</Typography>
 				)}
 			</Box>
