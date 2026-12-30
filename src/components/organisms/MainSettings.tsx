@@ -29,7 +29,11 @@ const MainSettings = () => {
 				inputLabel="Document"
 				onFile={handleFile}
 			/>
-			<Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
+			<Typography
+				variant="body2"
+				color="text.secondary"
+				sx={{ mt: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+			>
 				{pdf?.file.name ?? 'No document selected'}
 			</Typography>
 		</>

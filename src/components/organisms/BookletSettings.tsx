@@ -11,14 +11,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSetAtom } from 'jotai';
 import PdfPickerInput from '../molecules/PdfPickerInput';
 import { documentPathsAtom } from '../../store/atoms/projectAtoms';
-import GeneratePanel from '../molecules/GeneratePanel';
 import { accents, sectionCardSx, type AccentTone } from '../../theme/accents';
 import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom';
 import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentHeightMmAtom';
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { computeBookletLayout } from '../../helpers/computeBookletLayout';
-import generateBooklet from '../../helpers/generateBooklet';
 
 const Section = ({
 	tone,
@@ -66,8 +64,6 @@ const BookletSettings = () => {
 	const [gapMm, setGapMm] = useBookletGapMmAtom();
 	const [heightDraft, setHeightDraft] = useState(String(contentHeightMm));
 	const [gapDraft, setGapDraft] = useState(String(gapMm));
-	const [loading, setLoading] = useState(false);
-	const [progress, setProgress] = useState(0);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const setPaths = useSetAtom(documentPathsAtom);
 
@@ -88,8 +84,6 @@ const BookletSettings = () => {
 			sourcePageHeightPt: source.pageHeightPt,
 		});
 	}, [source, contentHeightMm, gapMm]);
-
-	const ready = Boolean(source);
 
 	const handleFile = async (file: File, path: string | null) => {
 		setLoadError(null);
@@ -127,33 +121,8 @@ const BookletSettings = () => {
 		setGapDraft(String(next));
 	};
 
-	const handleGenerate = async () => {
-		if (!source) return;
-		setLoading(true);
-		setProgress(4);
-		try {
-			const outputUrl = await generateBooklet(
-				source,
-				contentHeightMm,
-				gapMm,
-				setProgress
-			);
-			window.open(outputUrl, '_blank');
-		} catch (error) {
-			console.error(error);
-			alert(
-				error instanceof Error
-					? error.message
-					: 'Booklet generation failed. Please try again.'
-			);
-		} finally {
-			setLoading(false);
-			setProgress(0);
-		}
-	};
-
 	return (
-		<Stack spacing={1.75}>
+		<Stack spacing={1.5}>
 			<Section
 				tone={accents.main}
 				icon={<DescriptionOutlinedIcon sx={{ fontSize: 18 }} />}
@@ -208,13 +177,6 @@ const BookletSettings = () => {
 				</Stack>
 			</Section>
 
-			<GeneratePanel
-				label="Generate booklet"
-				loading={loading}
-				progress={progress}
-				ready={ready}
-				onGenerate={handleGenerate}
-			/>
 		</Stack>
 	);
 };

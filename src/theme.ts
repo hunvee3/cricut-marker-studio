@@ -24,7 +24,22 @@ const theme = createTheme({
 	components: {
 		MuiButton: {
 			styleOverrides: {
-				root: { textTransform: 'none', fontWeight: 650, borderRadius: 10 },
+				root: { textTransform: 'none', fontWeight: 650, borderRadius: 10, minHeight: 40 },
+				sizeSmall: { minHeight: 40, paddingLeft: 10, paddingRight: 10 },
+			},
+		},
+		MuiIconButton: {
+			styleOverrides: {
+				root: { width: 40, height: 40 },
+				sizeSmall: { width: 40, height: 40, padding: 8 },
+			},
+		},
+		MuiSlider: {
+			styleOverrides: {
+				root: { padding: '13px 0' },
+				thumb: { width: 20, height: 20 },
+				rail: { height: 6 },
+				track: { height: 6 },
 			},
 		},
 	},

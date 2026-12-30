@@ -28,7 +28,8 @@ import {
 import { readLocalPdf } from './localFsApi';
 import { loadBookletSourceMeta } from './loadBookletSourceMeta';
 import { resetPreviewAids, resetPreviewSession } from './resetPreviewSession';
-import { unzip, zipStore } from './projectZip';
+import { looksLikeCmsprojArchive, packCmsproj, unpackCmsproj } from './projectArchive';
+import { unzip } from './projectZip';
 import { arrayBufferBytes } from './arrayBufferBytes';
 import { isQuarterTurn, type QuarterTurn } from './quarterTurn';
 
@@ -188,7 +189,7 @@ export const buildProjectV2 = (store: Store): ProjectFileV2 => {
 	};
 };
 
-/** Build a self-contained v2 ZIP. Settings-only when no PDFs are loaded. */
+/** Build a self-contained compressed .cmsproj. Settings-only when no PDFs are loaded. */
 export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 	const project = buildProjectV2(store);
 	const entries = [
@@ -215,7 +216,7 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 			data: arrayBufferBytes(await bytesFromFile(booklet.file)),
 		});
 	}
-	return zipStore(entries);
+	return packCmsproj(entries);
 };
 
 const parseJsonObject = (text: string): Record<string, unknown> => {
@@ -293,16 +294,9 @@ const looksLikeJson = (bytes: Uint8Array): boolean => {
 const looksLikeZip = (bytes: Uint8Array): boolean =>
 	bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
 
-/** Detect v1 JSON (`{`) vs v2 ZIP (`PK`) and parse without mutating the workspace. */
-export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProject> => {
-	if (looksLikeJson(bytes)) {
-		return parseV1(new TextDecoder().decode(bytes));
-	}
-	if (!looksLikeZip(bytes)) {
-		throw new Error('Not a Cricut Marker Studio project file.');
-	}
-
-	const entries = await unzip(bytes);
+const openEmbeddedProject = (
+	entries: Map<string, Uint8Array>
+): OpenedProject => {
 	const manifestBytes = entries.get('project.json');
 	if (!manifestBytes) {
 		throw new Error('Project file is missing project.json.');
@@ -330,6 +324,20 @@ export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProjec
 			booklet: loadPdfEntry('booklet.pdf', manifest.documents.booklet),
 		},
 	};
+};
+
+/** Detect v1 JSON, legacy ZIP `.cmsproj`, or the CMSP container. */
+export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProject> => {
+	if (looksLikeJson(bytes)) {
+		return parseV1(new TextDecoder().decode(bytes));
+	}
+	if (looksLikeCmsprojArchive(bytes)) {
+		return openEmbeddedProject(await unpackCmsproj(bytes));
+	}
+	if (looksLikeZip(bytes)) {
+		return openEmbeddedProject(await unzip(bytes));
+	}
+	throw new Error('Not a Cricut Marker Studio project file.');
 };
 
 /** Legacy text parser kept for callers that still have JSON text. */

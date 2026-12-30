@@ -8,6 +8,8 @@ type GeneratePanelProps = {
 	progress: number;
 	ready: boolean;
 	onGenerate: () => void;
+	/** Skip the card chrome when the button sits in a mobile action bar. */
+	bare?: boolean;
 };
 
 /**
@@ -19,12 +21,17 @@ const GeneratePanel = ({
 	progress,
 	ready,
 	onGenerate,
+	bare = false,
 }: GeneratePanelProps) => (
 	<Box
-		sx={{
-			...sectionCardSx(accents.generate),
-			p: 2,
-		}}
+		sx={
+			bare
+				? undefined
+				: {
+						...sectionCardSx(accents.generate),
+						p: { xs: 1.5, md: 2 },
+					}
+		}
 	>
 		<Button
 			variant="contained"
