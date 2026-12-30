@@ -1,6 +1,7 @@
 import {
 	A4_PORTRAIT_HEIGHT_MM,
 	A4_PORTRAIT_WIDTH_MM,
+	DEFAULT_CARDS_LAYOUT,
 } from '../cards/defaults';
 import type { CardSlotRect, CutMarkStyle } from '../cards/types';
 
@@ -14,14 +15,22 @@ export const CUT_MARK_STROKE_MM = 0.25;
 export const PERFORATION_DASH_MM = 2;
 export const PERFORATION_GAP_MM = 1.5;
 
-/** Grey trim marks, matching booklet crop-mark colour. */
-export const CUT_MARK_RGB = {
-	r: 0.55,
-	g: 0.55,
-	b: 0.55,
-} as const;
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-export const CUT_MARK_CSS = 'rgb(140, 140, 140)';
+/** Accept `#rgb` or `#rrggbb`. Anything else keeps the default grey. */
+export const normalizeCutMarkColor = (value: unknown): string => {
+	const fallback = DEFAULT_CARDS_LAYOUT.cutMarkColor;
+	if (typeof value !== 'string') return fallback;
+	const trimmed = value.trim();
+	if (!HEX_COLOR.test(trimmed)) return fallback;
+	if (trimmed.length === 4) {
+		const r = trimmed[1];
+		const g = trimmed[2];
+		const b = trimmed[3];
+		return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+	}
+	return trimmed.toLowerCase();
+};
 
 const UNIQUE_EPS_MM = 0.001;
 const MIN_SEGMENT_MM = 1e-6;

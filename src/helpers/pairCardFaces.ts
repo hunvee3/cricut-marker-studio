@@ -18,45 +18,40 @@ export type PairCardFacesResult = {
 	usesBacks: boolean;
 };
 
+export const normalizeDuplexMode = (mode: string): DuplexMode => {
+	if (mode === 'single' || mode === 'same-back' || mode === 'different-backs') {
+		return mode;
+	}
+	if (mode === 'n-fronts-one-back') return 'same-back';
+	if (mode === 'one-front-n-backs') return 'different-backs';
+	return 'same-back';
+};
+
 export const usesBackPages = (mode: DuplexMode): boolean => mode !== 'single';
 
 export const modeUsesSharedBack = (mode: DuplexMode): boolean =>
-	mode === 'same-back' ||
-	mode === 'n-fronts-one-back' ||
-	mode === 'different-backs' ||
-	mode === 'one-front-n-backs';
+	mode === 'same-back';
 
-const expandedItems = (deck: CardDeckItem[]): CardDeckItem[] =>
-	deck.filter((item) => normalizeCopies(item.copies) > 0);
+/** True when each deck item carries its own back image. */
+export const modeUsesPerCardBacks = (mode: DuplexMode): boolean =>
+	mode === 'different-backs';
 
-const repeatedFront = (deck: CardDeckItem[]): CardImageAsset | null => {
-	const items = expandedItems(deck);
-	const withFront = items.find((item) => item.front !== null);
-	if (withFront) return withFront.front;
-	return items[0]?.front ?? null;
-};
-
-const itemBack = (
+/** Back image shown for a deck item in the current duplex mode. */
+export const displayBackForItem = (
 	item: CardDeckItem,
+	mode: DuplexMode,
 	sharedBack: CardImageAsset | null
-): CardImageAsset | null => item.back ?? sharedBack;
+): CardImageAsset | null => {
+	if (mode === 'single') return null;
+	if (mode === 'same-back') return sharedBack;
+	return item.back;
+};
 
 const faceBack = (
 	mode: DuplexMode,
 	item: CardDeckItem,
 	sharedBack: CardImageAsset | null
-): CardImageAsset | null => {
-	if (mode === 'single') return null;
-	if (mode === 'same-back' || mode === 'n-fronts-one-back') return sharedBack;
-	return itemBack(item, sharedBack);
-};
-
-const faceFront = (
-	mode: DuplexMode,
-	item: CardDeckItem,
-	sharedFront: CardImageAsset | null
-): CardImageAsset | null =>
-	mode === 'one-front-n-backs' ? sharedFront : item.front;
+): CardImageAsset | null => displayBackForItem(item, mode, sharedBack);
 
 /**
  * Expand the deck into printable faces for the current duplex mode.
@@ -67,7 +62,7 @@ export const pairCardFaces = (
 	mode: DuplexMode,
 	sharedBack: CardImageAsset | null
 ): PairCardFacesResult => {
-	const sharedFront = mode === 'one-front-n-backs' ? repeatedFront(deck) : null;
+	const resolvedMode = normalizeDuplexMode(mode);
 	const faces: PairedCardFace[] = [];
 
 	for (const item of deck) {
@@ -77,8 +72,8 @@ export const pairCardFaces = (
 			faces.push({
 				itemId: item.id,
 				copyIndex,
-				front: faceFront(mode, item, sharedFront),
-				back: faceBack(mode, item, sharedBack),
+				front: item.front,
+				back: faceBack(resolvedMode, item, sharedBack),
 			});
 		}
 	}
@@ -86,6 +81,6 @@ export const pairCardFaces = (
 	return {
 		faces,
 		frontCount: faces.length,
-		usesBacks: usesBackPages(mode),
+		usesBacks: usesBackPages(resolvedMode),
 	};
 };

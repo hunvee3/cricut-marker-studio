@@ -8,8 +8,10 @@ import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom'
 import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentHeightMmAtom';
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import generateBooklet from '../../helpers/generateBooklet';
+import { useI18n } from '../../i18n/useI18n';
 
 const BookletWorkspace = () => {
+	const { t } = useI18n();
 	const [source] = useBookletSourcePdfAtom();
 	const [contentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm] = useBookletGapMmAtom();
@@ -34,7 +36,7 @@ const BookletWorkspace = () => {
 			alert(
 				error instanceof Error
 					? error.message
-					: 'Booklet generation failed. Please try again.'
+					: t('bookletGenerationFailed')
 			);
 		} finally {
 			setLoading(false);
@@ -80,7 +82,7 @@ const BookletWorkspace = () => {
 						fontSize: { xs: '1.1rem', md: '1.25rem' },
 					}}
 				>
-					Sheet preview
+					{t('sheetPreview')}
 				</Typography>
 				<Box
 					sx={{
@@ -98,7 +100,7 @@ const BookletWorkspace = () => {
 			</Box>
 			<Box sx={{ minWidth: 0, gridArea: 'generate' }}>
 				<GeneratePanel
-					label="Generate booklet"
+					label={t('generateBooklet')}
 					loading={loading}
 					progress={progress}
 					ready={ready}

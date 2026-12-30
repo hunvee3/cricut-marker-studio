@@ -1,7 +1,6 @@
 import {
 	Alert,
 	Button,
-	Dialog,
 	DialogActions,
 	DialogContent,
 	DialogTitle,
@@ -29,6 +28,8 @@ import {
 	type LocalFsListing,
 } from '../../helpers/localFsApi';
 import { PROJECT_EXTENSION } from '../../helpers/projectFile';
+import { useI18n } from '../../i18n/useI18n';
+import AppDialog from './AppDialog';
 
 export type LocalFileDialogMode = 'pdf' | 'project-open' | 'project-save';
 
@@ -41,12 +42,6 @@ type LocalFileDialogProps = {
 };
 
 const LAST_DIR_KEY = 'cms.lastDir';
-
-const TITLES: Record<LocalFileDialogMode, string> = {
-	pdf: 'Choose a PDF',
-	'project-open': 'Open project',
-	'project-save': 'Save project',
-};
 
 const sanitizeFileName = (name: string): string => {
 	const cleaned = Array.from(name, (ch) =>
@@ -65,6 +60,7 @@ const LocalFileDialog = ({
 	onClose,
 	onSelect,
 }: LocalFileDialogProps) => {
+	const { t } = useI18n();
 	const [info, setInfo] = useState<LocalFsInfo | null>(null);
 	const [listing, setListing] = useState<LocalFsListing | null>(null);
 	const [address, setAddress] = useState('');
@@ -83,11 +79,11 @@ const LocalFileDialog = ({
 			setAddress(result.dir === ROOTS_DIR ? '' : result.dir);
 			if (result.dir !== ROOTS_DIR) localStorage.setItem(LAST_DIR_KEY, result.dir);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : 'Could not open folder');
+			setError(err instanceof Error ? err.message : t('couldNotOpenFolder'));
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [t]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -98,7 +94,7 @@ const LocalFileDialog = ({
 			if (cancelled) return;
 			setInfo(serverInfo);
 			if (!serverInfo) {
-				setError('Local file service is not available. Run the app with npm run dev or npm run preview.');
+				setError(t('localFsUnavailable'));
 				return;
 			}
 			const start = localStorage.getItem(LAST_DIR_KEY) || serverInfo.home;
@@ -108,7 +104,7 @@ const LocalFileDialog = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [open, defaultFileName, navigate]);
+	}, [open, defaultFileName, navigate, t]);
 
 	const visible = (listing?.entries ?? []).filter(
 		(e) => e.kind === 'dir' || e.name.toLowerCase().endsWith(wantedExt)
@@ -119,24 +115,30 @@ const LocalFileDialog = ({
 
 	const handleSave = () => {
 		if (!listing || listing.dir === ROOTS_DIR) {
-			setError('Open a folder first.');
+			setError(t('openFolderFirst'));
 			return;
 		}
 		const name = sanitizeFileName(fileName);
 		const exists = listing.entries.some(
 			(e) => e.kind === 'file' && e.name.toLowerCase() === name.toLowerCase()
 		);
-		if (exists && !window.confirm(`"${name}" already exists. Replace it?`)) return;
+		if (exists && !window.confirm(t('replaceFileConfirm', { name }))) return;
 		onSelect(join(listing.dir, name));
 	};
 
 	return (
-		<Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-			<DialogTitle>{TITLES[mode]}</DialogTitle>
+		<AppDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+			<DialogTitle>
+				{mode === 'pdf'
+					? t('choosePdf')
+					: mode === 'project-save'
+						? t('saveProjectTitle')
+						: t('openProjectTitle')}
+			</DialogTitle>
 			<DialogContent dividers>
 				<Stack spacing={1.25}>
 					<Stack direction="row" spacing={0.5} alignItems="center">
-						<Tooltip title="Up one level">
+						<Tooltip title={t('upOneLevel')}>
 							<span>
 								<IconButton
 									size="small"
@@ -147,7 +149,7 @@ const LocalFileDialog = ({
 								</IconButton>
 							</span>
 						</Tooltip>
-						<Tooltip title="Home folder">
+						<Tooltip title={t('homeFolder')}>
 							<span>
 								<IconButton
 									size="small"
@@ -159,7 +161,7 @@ const LocalFileDialog = ({
 							</span>
 						</Tooltip>
 						{info?.platform === 'win32' && (
-							<Tooltip title="Drives">
+							<Tooltip title={t('drives')}>
 								<IconButton size="small" onClick={() => void navigate(ROOTS_DIR)}>
 									<StorageOutlinedIcon fontSize="small" />
 								</IconButton>
@@ -173,8 +175,8 @@ const LocalFileDialog = ({
 							onKeyDown={(e) => {
 								if (e.key === 'Enter' && address.trim()) void navigate(address.trim());
 							}}
-							placeholder="Folder path, press Enter"
-							inputProps={{ 'aria-label': 'Folder path' }}
+							placeholder={t('folderPathPlaceholder')}
+							inputProps={{ 'aria-label': t('folderPath') }}
 						/>
 					</Stack>
 
@@ -194,7 +196,7 @@ const LocalFileDialog = ({
 						{visible.length === 0 && !loading && !error && (
 							<ListItemText
 								sx={{ px: 2, py: 1 }}
-								secondary={`No folders or ${wantedExt} files here`}
+								secondary={t('noFoldersOrFiles', { ext: wantedExt })}
 							/>
 						)}
 						{visible.map((entry) => (
@@ -224,26 +226,26 @@ const LocalFileDialog = ({
 					{mode === 'project-save' && (
 						<TextField
 							size="small"
-							label="File name"
+							label={t('fileName')}
 							value={fileName}
 							onChange={(e) => setFileName(e.target.value)}
 							onKeyDown={(e) => {
 								if (e.key === 'Enter') handleSave();
 							}}
-							helperText={`Saved as ${PROJECT_EXTENSION} in the folder shown above`}
+							helperText={t('savedAsInFolder', { ext: PROJECT_EXTENSION })}
 						/>
 					)}
 				</Stack>
 			</DialogContent>
 			<DialogActions>
-				<Button onClick={onClose}>Cancel</Button>
+				<Button onClick={onClose}>{t('cancel')}</Button>
 				{mode === 'project-save' && (
 					<Button variant="contained" onClick={handleSave} disabled={!listing || !info}>
-						Save
+						{t('save')}
 					</Button>
 				)}
 			</DialogActions>
-		</Dialog>
+		</AppDialog>
 	);
 };
 

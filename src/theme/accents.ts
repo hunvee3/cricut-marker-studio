@@ -1,12 +1,12 @@
-/** Shared UI accents for section cards across the app. */
+/** Shared UI accents. Values follow the active light or dark theme. */
 export const accents = {
-	main: { accent: '#1b3a4b', soft: 'rgba(27, 58, 75, 0.09)' },
-	marker: { accent: '#2f6f5e', soft: 'rgba(47, 111, 94, 0.1)' },
-	cut: { accent: '#b85c38', soft: 'rgba(184, 92, 56, 0.1)' },
-	printerOdd: { accent: '#1b3a4b', soft: 'rgba(27, 58, 75, 0.08)' },
-	printerEven: { accent: '#b85c38', soft: 'rgba(184, 92, 56, 0.1)' },
-	preview: { accent: '#1b3a4b', soft: 'rgba(27, 58, 75, 0.06)' },
-	generate: { accent: '#b85c38', soft: 'rgba(184, 92, 56, 0.12)' },
+	main: { accent: 'var(--accent-main)', soft: 'var(--accent-main-soft)' },
+	marker: { accent: 'var(--accent-marker)', soft: 'var(--accent-marker-soft)' },
+	cut: { accent: 'var(--accent-cut)', soft: 'var(--accent-cut-soft)' },
+	printerOdd: { accent: 'var(--accent-main)', soft: 'var(--accent-main-soft)' },
+	printerEven: { accent: 'var(--accent-cut)', soft: 'var(--accent-cut-soft)' },
+	preview: { accent: 'var(--accent-main)', soft: 'var(--accent-preview-soft)' },
+	generate: { accent: 'var(--accent-cut)', soft: 'var(--accent-generate-soft)' },
 } as const;
 
 export type AccentTone = { accent: string; soft: string };

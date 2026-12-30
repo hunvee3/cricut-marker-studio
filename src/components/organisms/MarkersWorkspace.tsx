@@ -14,8 +14,10 @@ import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { usePrinterTransformAtom } from '../../store/atoms/printerTransformAtom';
 import { useMainRotationAtom } from '../../store/atoms/mainRotationAtom';
 import { useMarkerRotationAtom } from '../../store/atoms/markerRotationAtom';
+import { useI18n } from '../../i18n/useI18n';
 
 const MarkersWorkspace = () => {
+	const { t } = useI18n();
 	const [mainPdf] = useMainPDFAtom();
 	const [markerPdf] = useMarkerPDFAtom();
 	const [offset] = useOffsetAtom();
@@ -53,7 +55,7 @@ const MarkersWorkspace = () => {
 			alert(
 				error instanceof Error
 					? error.message
-					: 'Generation failed. Please try again.'
+					: t('generationFailed')
 			);
 		} finally {
 			setLoading(false);
@@ -63,7 +65,7 @@ const MarkersWorkspace = () => {
 
 	const generate = (
 		<GeneratePanel
-			label="Generate overlay"
+			label={t('generateOverlay')}
 			loading={loading}
 			progress={progress}
 			ready={ready}
@@ -109,7 +111,7 @@ const MarkersWorkspace = () => {
 						fontSize: { xs: '1.1rem', md: '1.25rem' },
 					}}
 				>
-					Overlay preview
+					{t('overlayPreview')}
 				</Typography>
 				<Box
 					sx={{

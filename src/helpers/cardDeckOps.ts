@@ -34,20 +34,6 @@ export const addBlankCard = (deck: CardDeckItem[]): CardDeckItem[] => [
 	createBlankCard(),
 ];
 
-export const insertCard = (
-	deck: CardDeckItem[],
-	index: number,
-	item: CardDeckItem
-): CardDeckItem[] => {
-	const at = clampIndex(index, deck.length);
-	return [...deck.slice(0, at), item, ...deck.slice(at)];
-};
-
-export const insertBlankCard = (
-	deck: CardDeckItem[],
-	index: number
-): CardDeckItem[] => insertCard(deck, index, createBlankCard());
-
 export const cloneCards = (
 	deck: CardDeckItem[],
 	ids: readonly string[]

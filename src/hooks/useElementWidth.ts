@@ -30,4 +30,39 @@ export const useElementWidth = (
 	return width;
 };
 
+/**
+ * Tracks an element's content width and height via ResizeObserver.
+ * Pass `observeKey` so the observer rebinds when the measured node remounts.
+ */
+export const useElementSize = (
+	ref: RefObject<HTMLElement | null>,
+	observeKey?: unknown,
+	fallback = { width: 320, height: 240 }
+): { width: number; height: number } => {
+	const [size, setSize] = useState(fallback);
+
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+
+		const update = () => {
+			const width = el.clientWidth;
+			const height = el.clientHeight;
+			if (width > 0 || height > 0) {
+				setSize((prev) => ({
+					width: width > 0 ? width : prev.width,
+					height: height > 0 ? height : prev.height,
+				}));
+			}
+		};
+
+		update();
+		const ro = new ResizeObserver(update);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, [ref, observeKey]);
+
+	return size;
+};
+
 export default useElementWidth;

@@ -13,20 +13,24 @@ import {
 	type PDFPage,
 } from 'pdf-lib';
 import type {
+	CardBleedMode,
 	CardDeckItem,
 	CardImageAsset,
 	CardSlotRect,
 	CardsLayoutSettings,
 } from '../cards/types';
+import { CUT_MARK_STROKE_MM } from './cardCutMarks';
 import {
-	CUT_MARK_RGB,
-	CUT_MARK_STROKE_MM,
-} from './cardCutMarks';
+	buildCardBleedStripBytes,
+	expandBleedInsets,
+	type CardBleedStripBytes,
+} from './cardBleedStrips';
 import {
-	bleedBox,
 	composeCardsSheets,
-	coverFitRect,
+	fitImageRect,
 	hexToRgb01,
+	normalizeCardBleedMode,
+	normalizeCardImageFit,
 	type CardsComposedPage,
 	type CardsSheetPlacement,
 } from './composeCardsSheets';
@@ -112,34 +116,169 @@ const clipRect = (
 	);
 };
 
+type EmbeddedBleedStrips = {
+	left: PDFImage;
+	right: PDFImage;
+	top: PDFImage;
+	bottom: PDFImage;
+	topLeft: PDFImage;
+	topRight: PDFImage;
+	bottomLeft: PDFImage;
+	bottomRight: PDFImage;
+};
+
+const drawImageBox = (
+	page: PDFPage,
+	image: PDFImage,
+	box: CardSlotRect,
+	pageHeightMm: number
+) => {
+	if (box.widthMm <= 0 || box.heightMm <= 0) return;
+	page.drawImage(image, {
+		x: mmX(box.xMm),
+		y: mmYFromTop(pageHeightMm, box.yMm, box.heightMm),
+		width: mmX(box.widthMm),
+		height: mmToPdfPoints(box.heightMm),
+	});
+};
+
+const drawExpandBleed = (
+	page: PDFPage,
+	placement: CardsSheetPlacement,
+	image: PDFImage,
+	strips: EmbeddedBleedStrips | undefined,
+	pageHeightMm: number,
+	imageFit: CardsLayoutSettings['imageFit']
+) => {
+	const draw = placement.draw;
+	const insets = expandBleedInsets(draw, placement.clipBox);
+	const fitted = fitImageRect(
+		image.width,
+		image.height,
+		draw,
+		normalizeCardImageFit(imageFit)
+	);
+	drawImageBox(page, image, fitted, pageHeightMm);
+	if (!strips) return;
+
+	drawImageBox(
+		page,
+		strips.left,
+		{
+			xMm: draw.xMm - insets.left,
+			yMm: draw.yMm,
+			widthMm: insets.left,
+			heightMm: draw.heightMm,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.right,
+		{
+			xMm: draw.xMm + draw.widthMm,
+			yMm: draw.yMm,
+			widthMm: insets.right,
+			heightMm: draw.heightMm,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.top,
+		{
+			xMm: draw.xMm,
+			yMm: draw.yMm - insets.top,
+			widthMm: draw.widthMm,
+			heightMm: insets.top,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.bottom,
+		{
+			xMm: draw.xMm,
+			yMm: draw.yMm + draw.heightMm,
+			widthMm: draw.widthMm,
+			heightMm: insets.bottom,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.topLeft,
+		{
+			xMm: draw.xMm - insets.left,
+			yMm: draw.yMm - insets.top,
+			widthMm: insets.left,
+			heightMm: insets.top,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.topRight,
+		{
+			xMm: draw.xMm + draw.widthMm,
+			yMm: draw.yMm - insets.top,
+			widthMm: insets.right,
+			heightMm: insets.top,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.bottomLeft,
+		{
+			xMm: draw.xMm - insets.left,
+			yMm: draw.yMm + draw.heightMm,
+			widthMm: insets.left,
+			heightMm: insets.bottom,
+		},
+		pageHeightMm
+	);
+	drawImageBox(
+		page,
+		strips.bottomRight,
+		{
+			xMm: draw.xMm + draw.widthMm,
+			yMm: draw.yMm + draw.heightMm,
+			widthMm: insets.right,
+			heightMm: insets.bottom,
+		},
+		pageHeightMm
+	);
+};
+
 const drawPlacement = (
 	page: PDFPage,
 	placement: CardsSheetPlacement,
 	image: PDFImage | undefined,
-	pageWidthMm: number,
-	pageHeightMm: number
+	pageHeightMm: number,
+	imageFit: CardsLayoutSettings['imageFit'],
+	bleedMode: CardBleedMode,
+	strips: EmbeddedBleedStrips | undefined
 ) => {
 	if (!image) return;
 
-	const clipBox = bleedBox(
-		placement.draw,
-		placement.bleedMm,
-		pageWidthMm,
-		pageHeightMm
-	);
+	const clipBox = placement.clipBox;
+	const fitBox = placement.fitBox;
 	if (clipBox.widthMm <= 0 || clipBox.heightMm <= 0) return;
+	if (fitBox.widthMm <= 0 || fitBox.heightMm <= 0) return;
 
-	const fitted = coverFitRect(image.width, image.height, clipBox);
-	const cx = mmX(clipBox.xMm + clipBox.widthMm / 2);
+	const cx = mmX(placement.draw.xMm + placement.draw.widthMm / 2);
 	const cy = mmYFromTop(
 		pageHeightMm,
-		clipBox.yMm + clipBox.heightMm / 2
+		placement.draw.yMm + placement.draw.heightMm / 2
 	);
 	const rotationDeg = placement.draw.rotationDeg;
 	const needsTransform =
 		placement.mirrorX || Math.abs(rotationDeg) > 1e-6;
+	const expand = bleedMode === 'expand' && placement.bleedMm > 0;
 
 	page.pushOperators(pushGraphicsState());
+	clipRect(page, clipBox, pageHeightMm);
 	if (needsTransform) {
 		page.pushOperators(translate(cx, cy));
 		if (placement.mirrorX) page.pushOperators(scale(-1, 1));
@@ -149,13 +288,17 @@ const drawPlacement = (
 		}
 		page.pushOperators(translate(-cx, -cy));
 	}
-	clipRect(page, clipBox, pageHeightMm);
-	page.drawImage(image, {
-		x: mmX(fitted.xMm),
-		y: mmYFromTop(pageHeightMm, fitted.yMm, fitted.heightMm),
-		width: mmX(fitted.widthMm),
-		height: mmToPdfPoints(fitted.heightMm),
-	});
+	if (expand) {
+		drawExpandBleed(page, placement, image, strips, pageHeightMm, imageFit);
+	} else {
+		const fitted = fitImageRect(
+			image.width,
+			image.height,
+			fitBox,
+			normalizeCardImageFit(imageFit)
+		);
+		drawImageBox(page, image, fitted, pageHeightMm);
+	}
 	page.pushOperators(popGraphicsState());
 };
 
@@ -181,7 +324,8 @@ const drawFrames = (
 };
 
 const drawCutMarks = (page: PDFPage, composed: CardsComposedPage) => {
-	const color = rgb(CUT_MARK_RGB.r, CUT_MARK_RGB.g, CUT_MARK_RGB.b);
+	const markColor = hexToRgb01(composed.cutMarkColor);
+	const color = rgb(markColor.r, markColor.g, markColor.b);
 	const thickness = mmToPdfPoints(CUT_MARK_STROKE_MM);
 	for (const mark of composed.cutMarks) {
 		page.drawLine({
@@ -202,7 +346,10 @@ const drawCutMarks = (page: PDFPage, composed: CardsComposedPage) => {
 const drawPage = (
 	doc: PDFDocument,
 	composed: CardsComposedPage,
-	images: Map<string, PDFImage>
+	images: Map<string, PDFImage>,
+	imageFit: CardsLayoutSettings['imageFit'],
+	bleedMode: CardBleedMode,
+	strips: Map<string, EmbeddedBleedStrips>
 ) => {
 	const page = doc.addPage([
 		mmToPdfPoints(composed.pageWidthMm),
@@ -225,8 +372,10 @@ const drawPage = (
 			page,
 			placement,
 			image,
-			composed.pageWidthMm,
-			composed.pageHeightMm
+			composed.pageHeightMm,
+			imageFit,
+			bleedMode,
+			placement.asset ? strips.get(placement.asset.id) : undefined
 		);
 	}
 
@@ -270,16 +419,45 @@ const generateCardsPdf = async (
 	const doc = await PDFDocument.create();
 	const assets = collectAssets(composition.pages);
 	const images = new Map<string, PDFImage>();
+	const strips = new Map<string, EmbeddedBleedStrips>();
+	const bleedMode = normalizeCardBleedMode(layout.bleedMode);
+	const expandBleed = bleedMode === 'expand' && layout.bleedMm > 0;
 
 	for (let i = 0; i < assets.length; i += 1) {
 		const asset = assets[i];
 		images.set(asset.id, await embedCardImage(doc, asset));
+		if (expandBleed) {
+			const bytes: CardBleedStripBytes = await buildCardBleedStripBytes(
+				asset.file,
+				normalizeCardImageFit(layout.imageFit),
+				layout.backgroundColor,
+				layout.cardWidthMm,
+				layout.cardHeightMm
+			);
+			strips.set(asset.id, {
+				left: await doc.embedPng(bytes.left),
+				right: await doc.embedPng(bytes.right),
+				top: await doc.embedPng(bytes.top),
+				bottom: await doc.embedPng(bytes.bottom),
+				topLeft: await doc.embedPng(bytes.topLeft),
+				topRight: await doc.embedPng(bytes.topRight),
+				bottomLeft: await doc.embedPng(bytes.bottomLeft),
+				bottomRight: await doc.embedPng(bytes.bottomRight),
+			});
+		}
 		onProgress?.(16 + Math.round(((i + 1) / Math.max(1, assets.length)) * 34));
 	}
 
 	const total = Math.max(1, composition.pages.length);
 	for (let i = 0; i < composition.pages.length; i += 1) {
-		drawPage(doc, composition.pages[i], images);
+		drawPage(
+			doc,
+			composition.pages[i],
+			images,
+			layout.imageFit,
+			bleedMode,
+			strips
+		);
 		onProgress?.(50 + Math.round(((i + 1) / total) * 42));
 	}
 

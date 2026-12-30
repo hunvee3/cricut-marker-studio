@@ -9,6 +9,7 @@ import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import StraightenOutlinedIcon from '@mui/icons-material/StraightenOutlined';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSetAtom } from 'jotai';
+import FieldWithHelp from '../atoms/FieldWithHelp';
 import PdfPickerInput from '../molecules/PdfPickerInput';
 import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import { accents, sectionCardSx, type AccentTone } from '../../theme/accents';
@@ -17,6 +18,7 @@ import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentH
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { computeBookletLayout } from '../../helpers/computeBookletLayout';
+import { useI18n } from '../../i18n/useI18n';
 
 const Section = ({
 	tone,
@@ -59,6 +61,7 @@ const parseMmField = (raw: string, fallback: number): number => {
 };
 
 const BookletSettings = () => {
+	const { t } = useI18n();
 	const [source, setSource] = useBookletSourcePdfAtom();
 	const [contentHeightMm, setContentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm, setGapMm] = useBookletGapMmAtom();
@@ -105,7 +108,7 @@ const BookletSettings = () => {
 			setLoadError(
 				error instanceof Error
 					? error.message
-					: 'Could not load that PDF. Please choose a valid file.'
+					: t('couldNotLoadPdfChooseValid')
 			);
 		}
 	};
@@ -126,17 +129,18 @@ const BookletSettings = () => {
 			<Section
 				tone={accents.main}
 				icon={<DescriptionOutlinedIcon sx={{ fontSize: 18 }} />}
-				title="Source PDF"
+				title={t('sourcePdf')}
 			>
 				<PdfPickerInput
-					buttonText={source ? 'Replace' : 'Choose file'}
-					inputLabel="Booklet document"
+					buttonText={source ? t('replace') : t('chooseFileButton')}
+					inputLabel={t('bookletDocument')}
+					help={t('bookletDocumentHelp')}
 					onFile={handleFile}
 				/>
 				<Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
 					{source
-						? `${source.file.name} · ${source.pageCount} page${source.pageCount === 1 ? '' : 's'}`
-						: 'No document selected'}
+						? `${source.file.name} · ${t(source.pageCount === 1 ? 'pageCount' : 'pageCountPlural', { count: source.pageCount })}`
+						: t('noDocumentSelected')}
 				</Typography>
 				{loadError && (
 					<Alert severity="error" sx={{ mt: 1.25 }}>
@@ -148,31 +152,41 @@ const BookletSettings = () => {
 			<Section
 				tone={accents.marker}
 				icon={<StraightenOutlinedIcon sx={{ fontSize: 18 }} />}
-				title="Layout"
+				title={t('layout')}
 			>
 				<Stack spacing={1.5}>
-					<TextField
-						label="Content height (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						value={heightDraft}
-						onChange={(e) => setHeightDraft(e.target.value)}
-						onBlur={commitHeight}
-						inputProps={{ step: 0.1 }}
-					/>
-					<TextField
-						label="Inter-page gap (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						value={gapDraft}
-						onChange={(e) => setGapDraft(e.target.value)}
-						onBlur={commitGap}
-						inputProps={{ step: 0.1 }}
-					/>
+					<FieldWithHelp
+						label={t('contentHeight')}
+						help={t('contentHeightHelp')}
+					>
+						<TextField
+							label={t('contentHeight')}
+							type="number"
+							size="small"
+							fullWidth
+							value={heightDraft}
+							onChange={(e) => setHeightDraft(e.target.value)}
+							onBlur={commitHeight}
+							inputProps={{ step: 0.1 }}
+						/>
+					</FieldWithHelp>
+					<FieldWithHelp
+						label={t('interPageGap')}
+						help={t('interPageGapHelp')}
+					>
+						<TextField
+							label={t('interPageGap')}
+							type="number"
+							size="small"
+							fullWidth
+							value={gapDraft}
+							onChange={(e) => setGapDraft(e.target.value)}
+							onBlur={commitGap}
+							inputProps={{ step: 0.1 }}
+						/>
+					</FieldWithHelp>
 					{layout?.layoutClamped && (
-						<Alert severity="warning">Layout adjusted to fit A4 landscape.</Alert>
+						<Alert severity="warning">{t('layoutAdjustedA4')}</Alert>
 					)}
 				</Stack>
 			</Section>

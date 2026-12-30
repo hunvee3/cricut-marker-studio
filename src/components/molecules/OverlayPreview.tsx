@@ -48,7 +48,10 @@ import {
 	rotatedPageSize,
 	type QuarterTurn,
 } from '../../helpers/quarterTurn';
+import { HelpLabel } from '../atoms/FieldWithHelp';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { useI18n } from '../../i18n/useI18n';
+import type { MessageKey } from '../../i18n/messages';
 
 type Layer = {
 	src: string;
@@ -83,10 +86,12 @@ const GUIDE_SX = {
 
 const ControlGroup = ({
 	label,
+	help,
 	tone,
 	children,
 }: {
 	label: string;
+	help: string;
 	tone?: { accent: string; soft: string };
 	children: ReactNode;
 }) => (
@@ -114,7 +119,7 @@ const ControlGroup = ({
 				whiteSpace: 'nowrap',
 			}}
 		>
-			{label}
+			<HelpLabel label={label} help={help} />
 		</Typography>
 		<Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>{children}</Box>
 	</Box>
@@ -161,6 +166,7 @@ const rotatedLayerStyle = (
 };
 
 const OverlayPreview = () => {
+	const { t } = useI18n();
 	const [mainPdf] = useMainPDFAtom();
 	const [markerPdf] = useMarkerPDFAtom();
 	const [delta, setDelta] = useOffsetAtom();
@@ -177,8 +183,8 @@ const OverlayPreview = () => {
 	const [markerLayer, setMarkerLayer] = useState<Layer | null>(null);
 	const previewReady = Boolean(mainLayer && markerLayer);
 	const viewportWidth = useElementWidth(viewportRef, previewReady);
-	const [status, setStatus] = useState<string>('Upload main and marker PDFs');
-	const [error, setError] = useState<string | null>(null);
+	const [statusKey, setStatusKey] = useState<MessageKey | ''>('uploadMainAndMarker');
+	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [draft, setDraft] = useState<DraftCss | null>(null);
 	const [panning, setPanning] = useState(false);
 	const dragOrigin = useRef<{ x: number; y: number } | null>(null);
@@ -193,21 +199,21 @@ const OverlayPreview = () => {
 		let cancelled = false;
 
 		const load = async () => {
-			setError(null);
+			setErrorKey(null);
 			if (!mainPdf?.file && !markerPdf?.file) {
 				setMainLayer(null);
 				setMarkerLayer(null);
-				setStatus('Upload main and marker PDFs');
+				setStatusKey('uploadMainAndMarker');
 				return;
 			}
 			if (!mainPdf?.file || !markerPdf?.file) {
 				setMainLayer(null);
 				setMarkerLayer(null);
-				setStatus('Upload both PDFs to see the overlay preview');
+				setStatusKey('uploadBothPdfs');
 				return;
 			}
 
-			setStatus('Rendering preview…');
+			setStatusKey('renderingPreview');
 			try {
 				const [mainRendered, markerRendered] = await Promise.all([
 					renderPdfPage(mainPdf.file, 0),
@@ -224,14 +230,14 @@ const OverlayPreview = () => {
 					widthPts: markerRendered.widthPts,
 					heightPts: markerRendered.heightPts,
 				});
-				setStatus('');
+				setStatusKey('');
 			} catch (e) {
 				if (cancelled) return;
 				console.error(e);
 				setMainLayer(null);
 				setMarkerLayer(null);
-				setError('Failed to render overlay preview');
-				setStatus('Preview unavailable');
+				setErrorKey('failedOverlayPreview');
+				setStatusKey('previewUnavailable');
 			}
 		};
 
@@ -448,34 +454,38 @@ const OverlayPreview = () => {
 				width: '100%',
 			}}
 		>
-			<ControlGroup label={`Main ${mainRotation}°`} tone={accents.main}>
-				<Tooltip title="Rotate main 90° counter-clockwise">
+			<ControlGroup
+				label={t('mainRotationLabel', { deg: mainRotation })}
+				help={t('mainRotationHelp')}
+				tone={accents.main}
+			>
+				<Tooltip title={t('rotateMainCcw')}>
 					<span>
 						<IconButton
 							size="small"
 							disabled={controlsDisabled}
 							onClick={() => rotateMain(90)}
-							aria-label="Rotate main counter-clockwise"
+							aria-label={t('rotateMainCcw')}
 							sx={TOOL_BTN_SX}
 						>
 							<RotateLeftIcon fontSize="small" />
 						</IconButton>
 					</span>
 				</Tooltip>
-				<Tooltip title="Rotate main 90° clockwise">
+				<Tooltip title={t('rotateMainCw')}>
 					<span>
 						<IconButton
 							size="small"
 							disabled={controlsDisabled}
 							onClick={() => rotateMain(-90)}
-							aria-label="Rotate main clockwise"
+							aria-label={t('rotateMainCw')}
 							sx={TOOL_BTN_SX}
 						>
 							<RotateRightIcon fontSize="small" />
 						</IconButton>
 					</span>
 				</Tooltip>
-				<Tooltip title="Main opacity">
+				<Tooltip title={t('mainOpacity')}>
 					<Slider
 						size="small"
 						min={0}
@@ -486,39 +496,43 @@ const OverlayPreview = () => {
 						onChange={(_, value) =>
 							setMainOpacity(clampMainOpacity(Array.isArray(value) ? value[0] : value))
 						}
-						aria-label="Main opacity"
+						aria-label={t('mainOpacity')}
 						sx={SLIDER_SX}
 					/>
 				</Tooltip>
 			</ControlGroup>
-			<ControlGroup label={`Marker ${markerRotation}°`} tone={accents.marker}>
-				<Tooltip title="Rotate marker 90° counter-clockwise">
+			<ControlGroup
+				label={t('markerRotationLabel', { deg: markerRotation })}
+				help={t('markerRotationHelp')}
+				tone={accents.marker}
+			>
+				<Tooltip title={t('rotateMarkerCcw')}>
 					<span>
 						<IconButton
 							size="small"
 							disabled={controlsDisabled}
 							onClick={() => rotateMarker(90)}
-							aria-label="Rotate marker counter-clockwise"
+							aria-label={t('rotateMarkerCcw')}
 							sx={TOOL_BTN_SX}
 						>
 							<RotateLeftIcon fontSize="small" />
 						</IconButton>
 					</span>
 				</Tooltip>
-				<Tooltip title="Rotate marker 90° clockwise">
+				<Tooltip title={t('rotateMarkerCw')}>
 					<span>
 						<IconButton
 							size="small"
 							disabled={controlsDisabled}
 							onClick={() => rotateMarker(-90)}
-							aria-label="Rotate marker clockwise"
+							aria-label={t('rotateMarkerCw')}
 							sx={TOOL_BTN_SX}
 						>
 							<RotateRightIcon fontSize="small" />
 						</IconButton>
 					</span>
 				</Tooltip>
-				<Tooltip title="Marker opacity">
+				<Tooltip title={t('markerOpacity')}>
 					<Slider
 						size="small"
 						min={0}
@@ -529,17 +543,20 @@ const OverlayPreview = () => {
 						onChange={(_, value) =>
 							setMarkerOpacity(clampMarkerOpacity(Array.isArray(value) ? value[0] : value))
 						}
-						aria-label="Marker opacity"
+						aria-label={t('markerOpacity')}
 						sx={SLIDER_SX}
 					/>
 				</Tooltip>
 			</ControlGroup>
-			<ControlGroup label="Zoom">
+			<ControlGroup
+				label={t('zoom')}
+				help={t('zoomHelp')}
+			>
 				<IconButton
 					size="small"
 					disabled={controlsDisabled || zoom <= PREVIEW_ZOOM_MIN}
 					onClick={() => setZoom((prev) => clampPreviewZoom(prev - PREVIEW_ZOOM_STEP))}
-					aria-label="Zoom out"
+					aria-label={t('zoomOut')}
 					sx={TOOL_BTN_SX}
 				>
 					<ZoomOutIcon fontSize="small" />
@@ -551,13 +568,16 @@ const OverlayPreview = () => {
 					size="small"
 					disabled={controlsDisabled || zoom >= PREVIEW_ZOOM_MAX}
 					onClick={() => setZoom((prev) => clampPreviewZoom(prev + PREVIEW_ZOOM_STEP))}
-					aria-label="Zoom in"
+					aria-label={t('zoomIn')}
 					sx={TOOL_BTN_SX}
 				>
 					<ZoomInIcon fontSize="small" />
 				</IconButton>
 			</ControlGroup>
-			<ControlGroup label="Move">
+			<ControlGroup
+				label={t('move')}
+				help={t('moveHelp')}
+			>
 				<IconButton
 					size="small"
 					disabled={controlsDisabled}
@@ -565,7 +585,7 @@ const OverlayPreview = () => {
 					onPointerUp={stopHoldNudge}
 					onPointerLeave={stopHoldNudge}
 					onPointerCancel={stopHoldNudge}
-					aria-label="Move marker left"
+					aria-label={t('moveMarkerLeft')}
 					sx={TOOL_BTN_SX}
 				>
 					<KeyboardArrowLeftIcon fontSize="small" />
@@ -577,7 +597,7 @@ const OverlayPreview = () => {
 					onPointerUp={stopHoldNudge}
 					onPointerLeave={stopHoldNudge}
 					onPointerCancel={stopHoldNudge}
-					aria-label="Move marker up"
+					aria-label={t('moveMarkerUp')}
 					sx={TOOL_BTN_SX}
 				>
 					<KeyboardArrowUpIcon fontSize="small" />
@@ -589,7 +609,7 @@ const OverlayPreview = () => {
 					onPointerUp={stopHoldNudge}
 					onPointerLeave={stopHoldNudge}
 					onPointerCancel={stopHoldNudge}
-					aria-label="Move marker down"
+					aria-label={t('moveMarkerDown')}
 					sx={TOOL_BTN_SX}
 				>
 					<KeyboardArrowDownIcon fontSize="small" />
@@ -601,7 +621,7 @@ const OverlayPreview = () => {
 					onPointerUp={stopHoldNudge}
 					onPointerLeave={stopHoldNudge}
 					onPointerCancel={stopHoldNudge}
-					aria-label="Move marker right"
+					aria-label={t('moveMarkerRight')}
 					sx={TOOL_BTN_SX}
 				>
 					<KeyboardArrowRightIcon fontSize="small" />
@@ -635,8 +655,8 @@ const OverlayPreview = () => {
 						p: 3,
 					}}
 				>
-					<Typography color={error ? 'error' : 'text.secondary'}>
-						{error ?? status}
+					<Typography color={errorKey ? 'error' : 'text.secondary'}>
+						{errorKey ? t(errorKey) : statusKey ? t(statusKey) : ''}
 					</Typography>
 				</Box>
 			</Box>
@@ -686,14 +706,15 @@ const OverlayPreview = () => {
 			{toolbar}
 			{dest.cropOverflow && (
 				<Alert severity="warning" sx={{ mb: 1, flexShrink: 0 }}>
-					Main content is larger than A4 after rotation. Overflow will be cropped
-					equally from opposite edges. Generate is still available.
+					{t('cropOverflowWarning')}
 				</Alert>
 			)}
 			<Typography variant="body2" sx={{ mb: 1, flexShrink: 0 }}>
 				Δ ({delta.x}, {delta.y}) pt
 				{enableCut && cutRegions.length > 0
-					? ` · ${cutRegions.length} cut${cutRegions.length === 1 ? '' : 's'}`
+					? ` · ${t(cutRegions.length === 1 ? 'cutCount' : 'cutCountPlural', {
+							count: cutRegions.length,
+						})}`
 					: ''}
 			</Typography>
 			<Box
@@ -730,9 +751,7 @@ const OverlayPreview = () => {
 					onPointerCancel={handlePointerCancel}
 					role="application"
 					aria-label={
-						enableCut
-							? 'Interactive overlay preview. Drag to draw cut rectangles. Use arrow keys to move the marker.'
-							: 'Interactive overlay preview. Click and hold to pan. Use arrow keys to move the marker.'
+						enableCut ? t('overlayPreviewCutAria') : t('overlayPreviewPanAria')
 					}
 					sx={{
 						position: 'relative',
@@ -757,7 +776,7 @@ const OverlayPreview = () => {
 					<Box sx={mainDraw.wrap}>
 						<img
 							src={mainLayer.src}
-							alt="Main PDF page 1"
+							alt={t('mainPdfPageAlt')}
 							draggable={false}
 							style={mainDraw.img}
 						/>
@@ -765,7 +784,7 @@ const OverlayPreview = () => {
 					<Box sx={markerDraw.wrap}>
 						<img
 							src={markerLayer.src}
-							alt="Marker PDF page 1"
+							alt={t('markerPdfPageAlt')}
 							draggable={false}
 							style={markerDraw.img}
 						/>

@@ -1,7 +1,6 @@
 import {
 	Alert,
 	Button,
-	Dialog,
 	DialogActions,
 	DialogContent,
 	DialogTitle,
@@ -11,11 +10,14 @@ import {
 	Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { HelpLabel } from '../atoms/FieldWithHelp';
 import { buildCalibrationPdf } from '../../helpers/buildCalibrationPdf';
 import type { FlipStyle } from '../../helpers/calibrationTypes';
 import { MM_TO_PT } from '../../helpers/mmToPdfPoints';
 import { resolveCalibrationPageSize } from '../../helpers/resolveCalibrationPageSize';
 import type { MainPDF } from '../../store/atoms/mainPDFAtom';
+import AppDialog from './AppDialog';
+import { useI18n } from '../../i18n/useI18n';
 
 const A4_WIDTH_PT = 210 * MM_TO_PT;
 const A4_HEIGHT_PT = 297 * MM_TO_PT;
@@ -28,6 +30,7 @@ type Props = {
 
 /** Prints a 2-page calibration sheet with graduated marks so offsets can be measured by hand. */
 const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
+	const { t } = useI18n();
 	const [flipStyle, setFlipStyle] = useState<FlipStyle>('long-edge');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -47,26 +50,23 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 			);
 			window.open(url, '_blank');
 		} catch (err) {
-			setError(err instanceof Error ? err.message : 'Could not build the calibration sheet.');
+			setError(err instanceof Error ? err.message : t('couldNotBuildCalibration'));
 		} finally {
 			setBusy(false);
 		}
 	};
 
 	return (
-		<Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-			<DialogTitle>Print calibration sheet</DialogTitle>
+		<AppDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+			<DialogTitle>{t('printCalibrationSheet')}</DialogTitle>
 			<DialogContent dividers>
 				<Stack spacing={1.75}>
 					<Typography variant="body2">
-						Prints a 2-page sheet (front and back) with nine marks. The front has
-						1 mm graduations on every mark and mm rulers, so you can measure
-						without a ruler. The sheet uses your main PDF's page size, or A4 when
-						none is loaded.
+						{t('calibrationIntro')}
 					</Typography>
 
 					<Stack spacing={0.75}>
-						<Typography variant="subtitle2">Duplex flip</Typography>
+						<Typography variant="subtitle2">{t('duplexFlip')}</Typography>
 						<ToggleButtonGroup
 							exclusive
 							size="small"
@@ -75,37 +75,41 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 								if (next) setFlipStyle(next);
 							}}
 						>
-							<ToggleButton value="long-edge">Long edge</ToggleButton>
-							<ToggleButton value="short-edge">Short edge</ToggleButton>
-							<ToggleButton value="refeed">Re-feed by hand</ToggleButton>
+							<ToggleButton value="long-edge">
+								<HelpLabel
+									label={t('longEdge')}
+									help={t('longEdgeHelp')}
+								/>
+							</ToggleButton>
+							<ToggleButton value="short-edge">
+								<HelpLabel
+									label={t('shortEdge')}
+									help={t('shortEdgeHelp')}
+								/>
+							</ToggleButton>
+							<ToggleButton value="refeed">
+								<HelpLabel
+									label={t('refeedByHand')}
+									help={t('refeedByHandHelp')}
+								/>
+							</ToggleButton>
 						</ToggleButtonGroup>
 						{flipStyle === 'refeed' && (
 							<Typography variant="caption" color="text.secondary">
-								Front feeder: print page 1 only. Take the sheet out with the printed face
-								up, rotate it 180° in the plane (do not flip it over), put it back in the
-								feeder and print page 2 only.
+								{t('refeedHint')}
 							</Typography>
 						)}
 					</Stack>
 
-					<Typography variant="subtitle2">How to measure</Typography>
+					<Typography variant="subtitle2">{t('howToMeasure')}</Typography>
 					<Typography variant="body2" component="div">
 						<ol style={{ margin: 0, paddingLeft: 20 }}>
-							<li>Print both sides at 100% (actual size, no fit-to-page), using the same flip.</li>
-							<li>Lay the sheet on a light pad or window, front face up.</li>
-							<li>
-								At each numbered mark, read where the back dot sits against the front
-								ticks: how far right/left and up/down, in mm.
-							</li>
-							<li>
-								Enter the opposite in Printer compensation, Even tab. Back lower by 2 mm:
-								Y = -2. Back too far right by 1 mm: X = -1.
-							</li>
-							<li>
-								Rotation: if the offset grows steadily away from mark 1, enter the angle
-								(offset difference / distance between marks); positive is counter-clockwise.
-							</li>
-							<li>Reprint and re-check until the marks line up.</li>
+							<li>{t('measureStep1')}</li>
+							<li>{t('measureStep2')}</li>
+							<li>{t('measureStep3')}</li>
+							<li>{t('measureStep4')}</li>
+							<li>{t('measureStep5')}</li>
+							<li>{t('measureStep6')}</li>
 						</ol>
 					</Typography>
 
@@ -113,12 +117,12 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 				</Stack>
 			</DialogContent>
 			<DialogActions>
-				<Button onClick={onClose}>Close</Button>
+				<Button onClick={onClose}>{t('close')}</Button>
 				<Button variant="contained" onClick={() => void handlePrint()} disabled={busy}>
-					{busy ? 'Building...' : 'Open calibration PDF'}
+					{busy ? t('building') : t('openCalibrationPdf')}
 				</Button>
 			</DialogActions>
-		</Dialog>
+		</AppDialog>
 	);
 };
 

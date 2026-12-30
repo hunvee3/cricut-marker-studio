@@ -1,6 +1,7 @@
 import { Stack, TextField, Typography } from '@mui/material';
 import OpenWithOutlinedIcon from '@mui/icons-material/OpenWithOutlined';
 import { useEffect, useState } from 'react';
+import FieldWithHelp from '../../atoms/FieldWithHelp';
 import CardsPanelSection from './CardsPanelSection';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
@@ -12,7 +13,11 @@ import {
 	clampBackRotationDeg,
 	clampBackScale,
 } from '../../../helpers/applyBackTransform';
-import { usesBackPages } from '../../../helpers/pairCardFaces';
+import {
+	normalizeDuplexMode,
+	usesBackPages,
+} from '../../../helpers/pairCardFaces';
+import { useI18n } from '../../../i18n/useI18n';
 
 const parseNumberField = (raw: string, fallback: number): number => {
 	if (raw.trim() === '') return fallback;
@@ -24,9 +29,10 @@ const fieldKeyDown = (e: { key: string; target: EventTarget }) => {
 	if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
 };
 
-const CardDuplexAlignPanel = () => {
+const CardDuplexAlignPanel = ({ embedded = false }: { embedded?: boolean }) => {
+	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
-	const backsEnabled = usesBackPages(layout.duplexMode);
+	const backsEnabled = usesBackPages(normalizeDuplexMode(layout.duplexMode));
 
 	const [scaleDraft, setScaleDraft] = useState(
 		String(clampBackScale(layout.backScale))
@@ -118,83 +124,102 @@ const CardDuplexAlignPanel = () => {
 		<CardsPanelSection
 			tone={accents.printerEven}
 			icon={<OpenWithOutlinedIcon fontSize="small" />}
-			title="Back alignment"
+			title={t('backAlignment')}
+			embedded={embedded}
 		>
 			<Stack spacing={1.5}>
 				{backsEnabled ? (
 					<Typography variant="body2" color="text.secondary">
-						Nudge backs so they line up after a long-edge flip. Scale is around
-						each slot centre. Positive X moves right; positive Y moves down.
+						{t('backAlignmentHelp')}
 					</Typography>
 				) : (
 					<Typography variant="body2" color="text.secondary">
-						Single-sided mode prints fronts only. Choose a duplex mode in Sides
-						to scale, rotate, or shift backs.
+						{t('backAlignmentSingle')}
 					</Typography>
 				)}
 
 				<Stack direction="row" spacing={1.5}>
-					<TextField
-						label="Scale"
-						type="number"
-						size="small"
-						fullWidth
-						disabled={!backsEnabled}
-						value={scaleDraft}
-						onChange={(e) => setScaleDraft(e.target.value)}
-						onBlur={commitScale}
-						inputProps={{
-							step: 0.01,
-							min: MIN_BACK_SCALE,
-							max: MAX_BACK_SCALE,
-							onKeyDown: fieldKeyDown,
-						}}
-					/>
-					<TextField
-						label="Rotation (°)"
-						type="number"
-						size="small"
-						fullWidth
-						disabled={!backsEnabled}
-						value={rotationDraft}
-						onChange={(e) => setRotationDraft(e.target.value)}
-						onBlur={commitRotation}
-						inputProps={{
-							step: 0.1,
-							onKeyDown: fieldKeyDown,
-						}}
-					/>
+					<FieldWithHelp
+						label={t('scale')}
+						help={t('scaleHelp')}
+					>
+						<TextField
+							label={t('scale')}
+							type="number"
+							size="small"
+							fullWidth
+							disabled={!backsEnabled}
+							value={scaleDraft}
+							onChange={(e) => setScaleDraft(e.target.value)}
+							onBlur={commitScale}
+							inputProps={{
+								step: 0.01,
+								min: MIN_BACK_SCALE,
+								max: MAX_BACK_SCALE,
+								onKeyDown: fieldKeyDown,
+							}}
+						/>
+					</FieldWithHelp>
+					<FieldWithHelp
+						label={t('rotationDeg')}
+						help={t('backRotationHelp')}
+					>
+						<TextField
+							label={t('rotationDeg')}
+							type="number"
+							size="small"
+							fullWidth
+							disabled={!backsEnabled}
+							value={rotationDraft}
+							onChange={(e) => setRotationDraft(e.target.value)}
+							onBlur={commitRotation}
+							inputProps={{
+								step: 0.1,
+								onKeyDown: fieldKeyDown,
+							}}
+						/>
+					</FieldWithHelp>
 				</Stack>
 
 				<Stack direction="row" spacing={1.5}>
-					<TextField
-						label="Offset X (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						disabled={!backsEnabled}
-						value={offsetXDraft}
-						onChange={(e) => setOffsetXDraft(e.target.value)}
-						onBlur={commitOffsetX}
-						inputProps={{
-							step: 0.1,
-							onKeyDown: fieldKeyDown,
-						}}
-					/>
-					<TextField
-						label="Offset Y (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						disabled={!backsEnabled}
-						value={offsetYDraft}
-						onChange={(e) => setOffsetYDraft(e.target.value)}
-						onBlur={commitOffsetY}
-						inputProps={{
-							step: 0.1,
-							onKeyDown: fieldKeyDown,
-						}}
-					/>
+					<FieldWithHelp
+						label={t('offsetXMm')}
+						help={t('offsetXMmHelp')}
+					>
+						<TextField
+							label={t('offsetXMm')}
+							type="number"
+							size="small"
+							fullWidth
+							disabled={!backsEnabled}
+							value={offsetXDraft}
+							onChange={(e) => setOffsetXDraft(e.target.value)}
+							onBlur={commitOffsetX}
+							inputProps={{
+								step: 0.1,
+								onKeyDown: fieldKeyDown,
+							}}
+						/>
+					</FieldWithHelp>
+					<FieldWithHelp
+						label={t('offsetYMm')}
+						help={t('offsetYMmHelp')}
+					>
+						<TextField
+							label={t('offsetYMm')}
+							type="number"
+							size="small"
+							fullWidth
+							disabled={!backsEnabled}
+							value={offsetYDraft}
+							onChange={(e) => setOffsetYDraft(e.target.value)}
+							onBlur={commitOffsetY}
+							inputProps={{
+								step: 0.1,
+								onKeyDown: fieldKeyDown,
+							}}
+						/>
+					</FieldWithHelp>
 				</Stack>
 			</Stack>
 		</CardsPanelSection>

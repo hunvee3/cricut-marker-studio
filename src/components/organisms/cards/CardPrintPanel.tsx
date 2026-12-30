@@ -1,18 +1,25 @@
 import {
 	Box,
 	FormControlLabel,
+	MenuItem,
 	Stack,
 	Switch,
 	TextField,
 } from '@mui/material';
 import CropFreeOutlinedIcon from '@mui/icons-material/CropFreeOutlined';
 import { useEffect, useState } from 'react';
+import FieldWithHelp, { HelpLabel } from '../../atoms/FieldWithHelp';
+import OptionHelp from '../../atoms/OptionHelp';
 import CardsPanelSection from './CardsPanelSection';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
 import { DEFAULT_CARDS_LAYOUT } from '../../../cards/defaults';
+import type { CardBleedMode } from '../../../cards/types';
 import { finiteOr, nonNegativeMm, sizeForPreset } from '../../../helpers/cardSizes';
 import { computeCardGrid } from '../../../helpers/computeCardGrid';
+import { normalizeCardBleedMode } from '../../../helpers/composeCardsSheets';
+import { useI18n } from '../../../i18n/useI18n';
+import type { MessageKey } from '../../../i18n/messages';
 
 const parseMmField = (raw: string, fallback: number): number => {
 	if (raw.trim() === '') return fallback;
@@ -47,16 +54,23 @@ const spacingFieldProps = {
 	},
 };
 
-const CardPrintPanel = () => {
+const BLEED_MODE_OPTIONS: {
+	value: CardBleedMode;
+	labelKey: MessageKey;
+	helpKey: MessageKey;
+}[] = [
+	{ value: 'scale', labelKey: 'enlargeArtwork', helpKey: 'enlargeArtworkHelp' },
+	{ value: 'expand', labelKey: 'expandEdges', helpKey: 'expandEdgesHelp' },
+];
+
+const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
+	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
 	const [bleedDraft, setBleedDraft] = useState(
 		String(clampSpacingMm(layout.bleedMm, DEFAULT_CARDS_LAYOUT.bleedMm))
 	);
 	const [marginDraft, setMarginDraft] = useState(
 		String(clampSpacingMm(layout.marginMm, DEFAULT_CARDS_LAYOUT.marginMm))
-	);
-	const [gapDraft, setGapDraft] = useState(
-		String(clampSpacingMm(layout.gapMm, DEFAULT_CARDS_LAYOUT.gapMm))
 	);
 	const [colorDraft, setColorDraft] = useState(
 		normalizeHexColor(layout.backgroundColor, DEFAULT_CARDS_LAYOUT.backgroundColor)
@@ -73,10 +87,6 @@ const CardPrintPanel = () => {
 	}, [layout.marginMm]);
 
 	useEffect(() => {
-		setGapDraft(String(clampSpacingMm(layout.gapMm, DEFAULT_CARDS_LAYOUT.gapMm)));
-	}, [layout.gapMm]);
-
-	useEffect(() => {
 		setColorDraft(
 			normalizeHexColor(
 				layout.backgroundColor,
@@ -86,7 +96,7 @@ const CardPrintPanel = () => {
 	}, [layout.backgroundColor]);
 
 	const applySpacing = (
-		key: 'bleedMm' | 'marginMm' | 'gapMm',
+		key: 'bleedMm' | 'marginMm',
 		value: number
 	) => {
 		setLayout((prev) => {
@@ -102,7 +112,8 @@ const CardPrintPanel = () => {
 				cardHeightMm: size.heightMm,
 				bleedMm: next.bleedMm,
 				marginMm: next.marginMm,
-				gapMm: next.gapMm,
+				gapXMm: next.gapXMm,
+				gapYMm: next.gapYMm,
 			});
 			return { ...next, rows: grid.rows, cols: grid.cols };
 		});
@@ -128,15 +139,12 @@ const CardPrintPanel = () => {
 		applySpacing('marginMm', next);
 	};
 
-	const commitGap = () => {
-		const fallback = clampSpacingMm(layout.gapMm, DEFAULT_CARDS_LAYOUT.gapMm);
-		const next = clampSpacingMm(parseMmField(gapDraft, fallback), fallback);
-		setGapDraft(String(next));
-		applySpacing('gapMm', next);
-	};
-
 	const handleOuterFrame = (checked: boolean) => {
 		setLayout((prev) => ({ ...prev, outerFrame: checked }));
+	};
+
+	const handleBleedMode = (bleedMode: CardBleedMode) => {
+		setLayout((prev) => ({ ...prev, bleedMode }));
 	};
 
 	const commitColor = (raw: string) => {
@@ -158,42 +166,85 @@ const CardPrintPanel = () => {
 		<CardsPanelSection
 			tone={accents.cut}
 			icon={<CropFreeOutlinedIcon fontSize="small" />}
-			title="Bleed and spacing"
+			title={t('bleedAndSpacing')}
+			embedded={embedded}
 		>
 			<Stack spacing={1.5}>
 				<Stack direction="row" spacing={1.5}>
-					<TextField
-						label="Bleed (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						value={bleedDraft}
-						onChange={(e) => setBleedDraft(e.target.value)}
-						onBlur={commitBleed}
-						inputProps={spacingFieldProps}
-					/>
-					<TextField
-						label="Margin (mm)"
-						type="number"
-						size="small"
-						fullWidth
-						value={marginDraft}
-						onChange={(e) => setMarginDraft(e.target.value)}
-						onBlur={commitMargin}
-						inputProps={spacingFieldProps}
-					/>
+					<FieldWithHelp
+						label={t('bleedMm')}
+						help={t('bleedMmHelp')}
+					>
+						<TextField
+							label={t('bleedMm')}
+							type="number"
+							size="small"
+							fullWidth
+							value={bleedDraft}
+							onChange={(e) => setBleedDraft(e.target.value)}
+							onBlur={commitBleed}
+							inputProps={spacingFieldProps}
+						/>
+					</FieldWithHelp>
+					<FieldWithHelp
+						label={t('marginMm')}
+						help={t('marginMmHelp')}
+					>
+						<TextField
+							label={t('marginMm')}
+							type="number"
+							size="small"
+							fullWidth
+							value={marginDraft}
+							onChange={(e) => setMarginDraft(e.target.value)}
+							onBlur={commitMargin}
+							inputProps={spacingFieldProps}
+						/>
+					</FieldWithHelp>
 				</Stack>
 
-				<TextField
-					label="Gap (mm)"
-					type="number"
-					size="small"
-					fullWidth
-					value={gapDraft}
-					onChange={(e) => setGapDraft(e.target.value)}
-					onBlur={commitGap}
-					inputProps={spacingFieldProps}
-				/>
+				<FieldWithHelp
+					label={t('bleedMode')}
+					help={t('bleedModeHelp')}
+				>
+					<TextField
+						select
+						label={t('bleedMode')}
+						size="small"
+						fullWidth
+						value={normalizeCardBleedMode(layout.bleedMode)}
+						onChange={(e) =>
+							handleBleedMode(normalizeCardBleedMode(e.target.value))
+						}
+						SelectProps={{
+							renderValue: (value) => {
+								const mode = normalizeCardBleedMode(value);
+								const option = BLEED_MODE_OPTIONS.find((item) => item.value === mode);
+								return option ? t(option.labelKey) : t('enlargeArtwork');
+							},
+						}}
+					>
+						{BLEED_MODE_OPTIONS.map((option) => (
+							<MenuItem key={option.value} value={option.value}>
+								<Box
+									sx={{
+										display: 'flex',
+										alignItems: 'center',
+										justifyContent: 'space-between',
+										width: '100%',
+										gap: 1,
+									}}
+								>
+									{t(option.labelKey)}
+									<OptionHelp
+										label={t(option.labelKey)}
+										text={t(option.helpKey)}
+									/>
+								</Box>
+							</MenuItem>
+						))}
+					</TextField>
+				</FieldWithHelp>
 
 				<FormControlLabel
 					sx={{
@@ -205,7 +256,7 @@ const CardPrintPanel = () => {
 						<Switch
 							checked={layout.outerFrame}
 							onChange={(_, checked) => handleOuterFrame(checked)}
-							inputProps={{ 'aria-label': 'Outer frames' }}
+							inputProps={{ 'aria-label': t('outerFrames') }}
 							sx={{
 								'& .MuiSwitch-switchBase.Mui-checked': {
 									color: accents.cut.accent,
@@ -216,7 +267,12 @@ const CardPrintPanel = () => {
 							}}
 						/>
 					}
-					label="Outer frames"
+					label={
+						<HelpLabel
+							label={t('outerFrames')}
+							help={t('outerFramesHelp')}
+						/>
+					}
 				/>
 
 				<Stack direction="row" spacing={1.5} alignItems="center">
@@ -224,7 +280,7 @@ const CardPrintPanel = () => {
 						component="input"
 						type="color"
 						value={swatchColor}
-						aria-label="Background color"
+						aria-label={t('backgroundColor')}
 						onChange={(e) => commitColor(e.target.value)}
 						sx={{
 							width: 40,
@@ -238,20 +294,25 @@ const CardPrintPanel = () => {
 							flexShrink: 0,
 						}}
 					/>
-					<TextField
-						label="Background"
-						size="small"
-						fullWidth
-						value={colorDraft}
-						onChange={(e) => setColorDraft(e.target.value)}
-						onBlur={() => commitColor(colorDraft)}
-						inputProps={{
-							spellCheck: false,
-							onKeyDown: (e) => {
-								if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-							},
-						}}
-					/>
+					<FieldWithHelp
+						label={t('background')}
+						help={t('backgroundHelp')}
+					>
+						<TextField
+							label={t('background')}
+							size="small"
+							fullWidth
+							value={colorDraft}
+							onChange={(e) => setColorDraft(e.target.value)}
+							onBlur={() => commitColor(colorDraft)}
+							inputProps={{
+								spellCheck: false,
+								onKeyDown: (e) => {
+									if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+								},
+							}}
+						/>
+					</FieldWithHelp>
 				</Stack>
 			</Stack>
 		</CardsPanelSection>

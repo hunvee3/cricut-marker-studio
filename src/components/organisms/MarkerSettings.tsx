@@ -7,8 +7,10 @@ import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import { resetAlignmentDelta } from '../../helpers/resetAlignmentDelta';
 import { resetPreviewSession } from '../../helpers/resetPreviewSession';
+import { useI18n } from '../../i18n/useI18n';
 
 const MarkerSettings = () => {
+	const { t } = useI18n();
 	const store = useStore();
 	const [pdf, setPdf] = useMarkerPDFAtom();
 	const [, setOffset] = useOffsetAtom();
@@ -25,8 +27,9 @@ const MarkerSettings = () => {
 	return (
 		<>
 			<PdfPickerInput
-				buttonText={pdf ? 'Replace' : 'Choose file'}
-				inputLabel="Overlay"
+				buttonText={pdf ? t('replace') : t('chooseFileButton')}
+				inputLabel={t('overlay')}
+				help={t('markerPdfHelp')}
 				onFile={handleFile}
 			/>
 			<Typography
@@ -34,7 +37,7 @@ const MarkerSettings = () => {
 				color="text.secondary"
 				sx={{ mt: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
 			>
-				{pdf?.file.name ?? 'No overlay selected'}
+				{pdf?.file.name ?? t('noOverlaySelected')}
 			</Typography>
 		</>
 	);

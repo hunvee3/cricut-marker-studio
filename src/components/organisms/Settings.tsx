@@ -13,8 +13,10 @@ import MainSettings from './MainSettings';
 import MarkerSettings from './MarkerSettings';
 import PrinterCompensationPanel from '../molecules/PrinterCompensationPanel';
 import { type ReactNode } from 'react';
+import { HelpLabel } from '../atoms/FieldWithHelp';
 import { useEnableCutAtom } from '../../store/atoms/enableCutAtom';
 import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
+import { useI18n } from '../../i18n/useI18n';
 import { accents, sectionCardSx, type AccentTone } from '../../theme/accents';
 
 const Section = ({
@@ -52,6 +54,7 @@ const Section = ({
 );
 
 const Settings = () => {
+	const { t } = useI18n();
 	const [enableCut, setEnableCut] = useEnableCutAtom();
 	const [cutRegions, setCutRegions] = useCutRegionsAtom();
 
@@ -60,21 +63,21 @@ const Settings = () => {
 			<Section
 				tone={accents.main}
 				icon={<DescriptionOutlinedIcon sx={{ fontSize: 18 }} />}
-				title="Main PDF"
+				title={t('mainPdf')}
 			>
 				<MainSettings />
 			</Section>
 			<Section
 				tone={accents.marker}
 				icon={<LayersOutlinedIcon sx={{ fontSize: 18 }} />}
-				title="Marker PDF"
+				title={t('markerPdf')}
 			>
 				<MarkerSettings />
 			</Section>
 			<Section
 				tone={accents.cut}
 				icon={<ContentCutOutlinedIcon sx={{ fontSize: 18 }} />}
-				title="Cut"
+				title={t('cut')}
 			>
 				<Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
 					<FormControlLabel
@@ -87,7 +90,7 @@ const Settings = () => {
 							<Switch
 								checked={enableCut}
 								onChange={(_, checked) => setEnableCut(checked)}
-								inputProps={{ 'aria-label': 'Enable cut' }}
+								inputProps={{ 'aria-label': t('enableCut') }}
 								sx={{
 									'& .MuiSwitch-switchBase.Mui-checked': { color: accents.cut.accent },
 									'& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
@@ -96,7 +99,12 @@ const Settings = () => {
 								}}
 							/>
 						}
-						label="Enable cut"
+						label={
+							<HelpLabel
+								label={t('enableCut')}
+								help={t('enableCutHelp')}
+							/>
+						}
 					/>
 					<Button
 						variant="outlined"
@@ -113,7 +121,7 @@ const Settings = () => {
 							},
 						}}
 					>
-						Clear all
+						{t('clearAll')}
 					</Button>
 				</Stack>
 			</Section>
