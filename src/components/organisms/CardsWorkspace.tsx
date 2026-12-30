@@ -5,10 +5,14 @@ import CardsSheetPreview from '../molecules/CardsSheetPreview';
 import GeneratePanel from '../molecules/GeneratePanel';
 import { accents, sectionCardSx } from '../../theme/accents';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
+import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
+import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
 import generateCardsPdf from '../../helpers/generateCardsPdf';
 
 const CardsWorkspace = () => {
 	const [deck] = useCardsDeckAtom();
+	const [layout] = useCardsLayoutAtom();
+	const [advancedSlots] = useCardsAdvancedSlotsAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const ready = deck.length > 0;
@@ -18,7 +22,12 @@ const CardsWorkspace = () => {
 		setLoading(true);
 		setProgress(4);
 		try {
-			const outputUrl = await generateCardsPdf();
+			const outputUrl = await generateCardsPdf(
+				deck,
+				layout,
+				advancedSlots,
+				setProgress
+			);
 			window.open(outputUrl, '_blank');
 		} catch (error) {
 			console.error(error);
