@@ -1,0 +1,34 @@
+import type { CardsLayoutSettings } from './types';
+
+export const A4_PORTRAIT_WIDTH_MM = 210;
+export const A4_PORTRAIT_HEIGHT_MM = 297;
+
+export const POKER_WIDTH_MM = 63.5;
+export const POKER_HEIGHT_MM = 88.9;
+export const EURO_WIDTH_MM = 59;
+export const EURO_HEIGHT_MM = 92;
+
+export const DEFAULT_CARDS_LAYOUT: CardsLayoutSettings = {
+	sizePreset: 'poker',
+	cardWidthMm: POKER_WIDTH_MM,
+	cardHeightMm: POKER_HEIGHT_MM,
+	autoGrid: true,
+	rows: 3,
+	cols: 3,
+	bleedMm: 3,
+	marginMm: 5,
+	gapMm: 0,
+	outerFrame: false,
+	backgroundColor: '#ffffff',
+	cutMarks: 'normal',
+	layoutMode: 'grid',
+	duplexMode: 'same-back',
+	sharedBack: null,
+	backScale: 1,
+	backRotationDeg: 0,
+	backOffsetXMm: 0,
+	backOffsetYMm: 0,
+};
+
+export const createCardId = (): string =>
+	`card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

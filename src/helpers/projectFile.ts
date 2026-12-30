@@ -244,7 +244,8 @@ const parseV1 = (text: string): OpenedProject => {
 		kind: 'v1',
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
-		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
+		activeTab:
+			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
 		v1Documents: {
 			main: str(docs.main),
 			marker: str(docs.marker),
@@ -272,7 +273,8 @@ const parseV2Manifest = (text: string): ProjectFileV2 => {
 		version: 2,
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
-		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
+		activeTab:
+			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
 		documents: {
 			main: docRef(docs.main),
 			marker: docRef(docs.marker),
