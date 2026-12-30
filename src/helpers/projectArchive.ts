@@ -113,7 +113,7 @@ export const packCmsproj = async (entries: ArchiveEntry[]): Promise<Uint8Array> 
 /** Unpack a CMSP container back to the original entry bytes. */
 export const unpackCmsproj = async (bytes: Uint8Array): Promise<Map<string, Uint8Array>> => {
 	if (!looksLikeMagic(bytes)) {
-		throw new Error('Not a PNP Mate project file.');
+		throw new Error('Not a PNP Studio project file.');
 	}
 	if (bytes[4] !== CONTAINER_VERSION) {
 		throw new Error('This project was saved by a newer version of the app.');
