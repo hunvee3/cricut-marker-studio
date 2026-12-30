@@ -1,8 +1,9 @@
 import { atom, useAtom } from 'jotai';
+import { detectLocale } from './preferencesAtom';
 
-export type WorkspaceTab = 'markers' | 'booklet';
+export type WorkspaceTab = 'markers' | 'booklet' | 'cards';
 
-export const activeTabAtom = atom<WorkspaceTab>('markers');
+export const activeTabAtom = atom<WorkspaceTab>('cards');
 export const useActiveTabAtom = () => useAtom(activeTabAtom);
 
 /** Absolute filesystem paths of the loaded PDFs (null when unknown / not loaded). */
@@ -25,8 +26,15 @@ export type ProjectMeta = {
 };
 
 export const DEFAULT_PROJECT_NAME = 'Untitled project';
+export const DEFAULT_PROJECT_NAME_ES = 'Proyecto sin título';
+
+export const untitledProjectName = (locale: 'en' | 'es' = detectLocale()): string =>
+	locale === 'es' ? DEFAULT_PROJECT_NAME_ES : DEFAULT_PROJECT_NAME;
+
+export const isUntitledProjectName = (name: string): boolean =>
+	name === DEFAULT_PROJECT_NAME || name === DEFAULT_PROJECT_NAME_ES;
 
 export const projectMetaAtom = atom<ProjectMeta>({
-	name: DEFAULT_PROJECT_NAME,
+	name: untitledProjectName(),
 	path: null,
 });

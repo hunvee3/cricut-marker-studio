@@ -8,8 +8,39 @@ body,
 
 html {
 	overflow-x: hidden;
+	color-scheme: light;
+	--accent-main: #1b3a4b;
+	--accent-main-soft: rgba(27, 58, 75, 0.09);
+	--accent-marker: #2f6f5e;
+	--accent-marker-soft: rgba(47, 111, 94, 0.1);
+	--accent-cut: #b85c38;
+	--accent-cut-soft: rgba(184, 92, 56, 0.1);
+	--accent-preview-soft: rgba(27, 58, 75, 0.06);
+	--accent-generate-soft: rgba(184, 92, 56, 0.12);
+	--page-wash-a: rgba(184, 92, 56, 0.16);
+	--page-wash-b: rgba(27, 58, 75, 0.14);
+	--page-wash-c: rgba(47, 111, 94, 0.1);
+	--page-bg: #efeae2;
+	--header-bg: rgba(251, 248, 243, 0.88);
+}
+
+html[data-color-mode='dark'] {
+	color-scheme: dark;
+	--accent-main: #9ec4d4;
+	--accent-main-soft: rgba(158, 196, 212, 0.16);
+	--accent-marker: #8dceb8;
+	--accent-marker-soft: rgba(141, 206, 184, 0.16);
+	--accent-cut: #e39a78;
+	--accent-cut-soft: rgba(227, 154, 120, 0.16);
+	--accent-preview-soft: rgba(158, 196, 212, 0.1);
+	--accent-generate-soft: rgba(227, 154, 120, 0.18);
+	--page-wash-a: rgba(227, 154, 120, 0.12);
+	--page-wash-b: rgba(158, 196, 212, 0.1);
+	--page-wash-c: rgba(141, 206, 184, 0.08);
+	--page-bg: #141210;
+	--header-bg: rgba(28, 24, 21, 0.92);
 }
 
 body {
-	background: #efeae2;
+	background: var(--page-bg);
 }

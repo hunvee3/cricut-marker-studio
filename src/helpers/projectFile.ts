@@ -22,6 +22,7 @@ import {
 	documentPathsAtom,
 	projectMetaAtom,
 	DEFAULT_PROJECT_NAME,
+	untitledProjectName,
 	type DocumentPaths,
 	type WorkspaceTab,
 } from '../store/atoms/projectAtoms';
@@ -32,6 +33,21 @@ import { looksLikeCmsprojArchive, packCmsproj, unpackCmsproj } from './projectAr
 import { unzip } from './projectZip';
 import { arrayBufferBytes } from './arrayBufferBytes';
 import { isQuarterTurn, type QuarterTurn } from './quarterTurn';
+import cardsDeckAtom from '../store/atoms/cardsDeckAtom';
+import cardsLayoutAtom from '../store/atoms/cardsLayoutAtom';
+import cardsAdvancedSlotsAtom from '../store/atoms/cardsAdvancedSlotsAtom';
+import cardsSelectionAtom from '../store/atoms/cardsSelectionAtom';
+import {
+	assertCardImageReadable,
+	buildCardsProjectArchive,
+	collectCardAssetRefs,
+	defaultCardsProjectState,
+	loadCardImageFiles,
+	parseCardsProject,
+	restoreCardsProject,
+	revokeCardsProjectUrls,
+	type SerializedCardsProject,
+} from './cardsProject';
 
 type Store = ReturnType<typeof createStore>;
 
@@ -75,6 +91,7 @@ export type ProjectFileV2 = {
 		booklet: ProjectDocumentRef;
 	};
 	settings: ProjectSettings;
+	cards?: SerializedCardsProject | null;
 };
 
 export type OpenedProject = {
@@ -89,6 +106,8 @@ export type OpenedProject = {
 		marker?: File;
 		booklet?: File;
 	};
+	cards: SerializedCardsProject | null;
+	cardFiles: Map<string, File>;
 };
 
 const num = (v: unknown, fallback: number): number =>
@@ -168,7 +187,7 @@ export const buildProjectV2 = (store: Store): ProjectFileV2 => {
 	return {
 		format: PROJECT_FORMAT,
 		version: 2,
-		name: store.get(projectMetaAtom).name.trim() || DEFAULT_PROJECT_NAME,
+		name: store.get(projectMetaAtom).name.trim() || untitledProjectName(),
 		savedAt: new Date().toISOString(),
 		activeTab: store.get(activeTabAtom),
 		documents: {
@@ -189,9 +208,17 @@ export const buildProjectV2 = (store: Store): ProjectFileV2 => {
 	};
 };
 
-/** Build a self-contained compressed .cmsproj. Settings-only when no PDFs are loaded. */
+/** Build a self-contained compressed .cmsproj with PDFs, Cards layout, and card images. */
 export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
-	const project = buildProjectV2(store);
+	const cardsArchive = await buildCardsProjectArchive(
+		store.get(cardsDeckAtom),
+		store.get(cardsLayoutAtom),
+		store.get(cardsAdvancedSlotsAtom)
+	);
+	const project = {
+		...buildProjectV2(store),
+		cards: cardsArchive.manifest,
+	};
 	const entries = [
 		{
 			name: 'project.json',
@@ -216,6 +243,7 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 			data: arrayBufferBytes(await bytesFromFile(booklet.file)),
 		});
 	}
+	entries.push(...cardsArchive.entries);
 	return packCmsproj(entries);
 };
 
@@ -228,7 +256,7 @@ const parseJsonObject = (text: string): Record<string, unknown> => {
 	}
 	const o = raw as Record<string, unknown> | null;
 	if (!o || o.format !== PROJECT_FORMAT) {
-		throw new Error('Not a Cricut Marker Studio project file.');
+		throw new Error('Not a PNP Mate project file.');
 	}
 	return o;
 };
@@ -244,7 +272,8 @@ const parseV1 = (text: string): OpenedProject => {
 		kind: 'v1',
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
-		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
+		activeTab:
+			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
 		v1Documents: {
 			main: str(docs.main),
 			marker: str(docs.marker),
@@ -252,6 +281,8 @@ const parseV1 = (text: string): OpenedProject => {
 		},
 		settings: parseSettings(s, true),
 		files: {},
+		cards: null,
+		cardFiles: new Map(),
 	};
 };
 
@@ -272,13 +303,15 @@ const parseV2Manifest = (text: string): ProjectFileV2 => {
 		version: 2,
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
-		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
+		activeTab:
+			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
 		documents: {
 			main: docRef(docs.main),
 			marker: docRef(docs.marker),
 			booklet: docRef(docs.booklet),
 		},
 		settings: parseSettings(s, false),
+		cards: parseCardsProject(o.cards),
 	};
 };
 
@@ -312,6 +345,7 @@ const openEmbeddedProject = (
 		return fileFromBytes(data, ref.fileName);
 	};
 
+	const cards = manifest.cards ?? null;
 	return {
 		kind: 'v2',
 		name: manifest.name,
@@ -323,6 +357,8 @@ const openEmbeddedProject = (
 			marker: loadPdfEntry('marker.pdf', manifest.documents.marker),
 			booklet: loadPdfEntry('booklet.pdf', manifest.documents.booklet),
 		},
+		cards,
+		cardFiles: cards ? loadCardImageFiles(cards, entries) : new Map(),
 	};
 };
 
@@ -337,7 +373,7 @@ export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProjec
 	if (looksLikeZip(bytes)) {
 		return openEmbeddedProject(await unzip(bytes));
 	}
-	throw new Error('Not a Cricut Marker Studio project file.');
+	throw new Error('Not a PNP Mate project file.');
 };
 
 /** Legacy text parser kept for callers that still have JSON text. */
@@ -350,6 +386,21 @@ const revokeExisting = (store: Store) => {
 	if (main?.url) URL.revokeObjectURL(main.url);
 	if (marker?.url) URL.revokeObjectURL(marker.url);
 	if (booklet?.url) URL.revokeObjectURL(booklet.url);
+	revokeCardsProjectUrls(store.get(cardsDeckAtom), store.get(cardsLayoutAtom).sharedBack);
+};
+
+const applyCardsState = (
+	store: Store,
+	cards: {
+		deck: ReturnType<typeof defaultCardsProjectState>['deck'];
+		layout: ReturnType<typeof defaultCardsProjectState>['layout'];
+		advancedSlots: ReturnType<typeof defaultCardsProjectState>['advancedSlots'];
+	}
+) => {
+	store.set(cardsDeckAtom, cards.deck);
+	store.set(cardsLayoutAtom, cards.layout);
+	store.set(cardsAdvancedSlotsAtom, cards.advancedSlots);
+	store.set(cardsSelectionAtom, []);
 };
 
 /** Clear documents and reset every option to its default. */
@@ -366,8 +417,9 @@ export const resetWorkspace = (store: Store) => {
 	store.set(printerTransformAtom, defaultPrinterCompensation());
 	store.set(bookletGapMmAtom, DEFAULT_BOOKLET_GAP_MM);
 	store.set(bookletContentHeightMmAtom, DEFAULT_BOOKLET_CONTENT_HEIGHT_MM);
-	store.set(activeTabAtom, 'markers');
-	store.set(projectMetaAtom, { name: DEFAULT_PROJECT_NAME, path: null });
+	applyCardsState(store, defaultCardsProjectState());
+	store.set(activeTabAtom, 'cards');
+	store.set(projectMetaAtom, { name: untitledProjectName(), path: null });
 	resetPreviewSession(store);
 };
 
@@ -450,6 +502,16 @@ export const applyProject = async (
 		}
 	}
 
+	if (opened.cards) {
+		for (const ref of collectCardAssetRefs(opened.cards)) {
+			const file = opened.cardFiles.get(ref.entry);
+			if (!file) {
+				throw new Error(`Project file is missing ${ref.entry}.`);
+			}
+			await assertCardImageReadable(file, ref.fileName);
+		}
+	}
+
 	revokeExisting(store);
 	store.set(
 		mainPDFAtom,
@@ -476,6 +538,12 @@ export const applyProject = async (
 	store.set(printerTransformAtom, structuredClone(opened.settings.printerCompensation));
 	store.set(bookletGapMmAtom, opened.settings.bookletGapMm);
 	store.set(bookletContentHeightMmAtom, opened.settings.bookletContentHeightMm);
+	applyCardsState(
+		store,
+		opened.cards
+			? restoreCardsProject(opened.cards, opened.cardFiles)
+			: defaultCardsProjectState()
+	);
 	store.set(activeTabAtom, opened.activeTab);
 	store.set(projectMetaAtom, { name: opened.name, path: projectPath });
 	resetPreviewAids(store);

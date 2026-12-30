@@ -1,13 +1,6 @@
-import { createTheme } from '@mui/material/styles';
+import { createTheme, type PaletteMode } from '@mui/material/styles';
 
-const theme = createTheme({
-	palette: {
-		primary: { main: '#1b3a4b', contrastText: '#f7f4ee' },
-		secondary: { main: '#b85c38' },
-		background: { default: '#efeae2', paper: '#fbf8f3' },
-		text: { primary: '#1c1916', secondary: '#5e574e' },
-		divider: 'rgba(28, 25, 22, 0.12)',
-	},
+const shared = {
 	typography: {
 		fontFamily: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
 		h4: {
@@ -24,7 +17,7 @@ const theme = createTheme({
 	components: {
 		MuiButton: {
 			styleOverrides: {
-				root: { textTransform: 'none', fontWeight: 650, borderRadius: 10, minHeight: 40 },
+				root: { textTransform: 'none' as const, fontWeight: 650, borderRadius: 10, minHeight: 40 },
 				sizeSmall: { minHeight: 40, paddingLeft: 10, paddingRight: 10 },
 			},
 		},
@@ -43,7 +36,23 @@ const theme = createTheme({
 			},
 		},
 	},
-});
+};
 
-
-export default theme;
+export const createAppTheme = (mode: PaletteMode) =>
+	createTheme({
+		...shared,
+		palette: {
+			mode,
+			primary: { main: mode === 'dark' ? '#9ec4d4' : '#1b3a4b' },
+			secondary: { main: mode === 'dark' ? '#e39a78' : '#b85c38' },
+			background:
+				mode === 'dark'
+					? { default: '#141210', paper: '#221e1b' }
+					: { default: '#efeae2', paper: '#fbf8f3' },
+			text:
+				mode === 'dark'
+					? { primary: '#f4efe8', secondary: '#c3b8ab' }
+					: { primary: '#1c1916', secondary: '#5e574e' },
+			divider: mode === 'dark' ? 'rgba(244, 239, 232, 0.14)' : 'rgba(28, 25, 22, 0.12)',
+		},
+	});

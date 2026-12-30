@@ -2,7 +2,6 @@ import {
 	Alert,
 	Box,
 	Button,
-	Dialog,
 	DialogActions,
 	DialogContent,
 	DialogTitle,
@@ -17,6 +16,9 @@ import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import SaveAsOutlinedIcon from '@mui/icons-material/SaveAsOutlined';
 import { useAtom, useAtomValue, useStore } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../i18n/useI18n';
+import FieldWithHelp from '../atoms/FieldWithHelp';
+import AppDialog from './AppDialog';
 import LocalFileDialog, { type LocalFileDialogMode } from './LocalFileDialog';
 import {
 	pingLocalFs,
@@ -34,11 +36,14 @@ import {
 import {
 	documentPathsAtom,
 	projectMetaAtom,
-	DEFAULT_PROJECT_NAME,
+	isUntitledProjectName,
+	untitledProjectName,
 } from '../../store/atoms/projectAtoms';
 import mainPDFAtom from '../../store/atoms/mainPDFAtom';
 import markerPDFAtom from '../../store/atoms/markerPDFAtom';
 import bookletSourcePdfAtom from '../../store/atoms/bookletSourcePdfAtom';
+import cardsDeckAtom from '../../store/atoms/cardsDeckAtom';
+import cardsLayoutAtom from '../../store/atoms/cardsLayoutAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { arrayBufferBytes } from '../../helpers/arrayBufferBytes';
 
@@ -70,19 +75,23 @@ const downloadBytes = (bytes: Uint8Array, fileName: string) => {
 };
 
 const projectFileName = (name: string) => {
-	const trimmed = name.trim() || DEFAULT_PROJECT_NAME;
+	const trimmed = name.trim() || untitledProjectName();
 	return trimmed.toLowerCase().endsWith(PROJECT_EXTENSION)
 		? trimmed
 		: `${trimmed}${PROJECT_EXTENSION}`;
 };
 
 const ProjectMenu = () => {
+	const { t } = useI18n();
 	const store = useStore();
+	const untitledName = t('untitledProject');
 	const [meta, setMeta] = useAtom(projectMetaAtom);
 	const paths = useAtomValue(documentPathsAtom);
 	const mainPdf = useAtomValue(mainPDFAtom);
 	const markerPdf = useAtomValue(markerPDFAtom);
 	const bookletPdf = useAtomValue(bookletSourcePdfAtom);
+	const cardsDeck = useAtomValue(cardsDeckAtom);
+	const cardsLayout = useAtomValue(cardsLayoutAtom);
 	const [available, setAvailable] = useState<boolean | null>(null);
 	const [dialog, setDialog] = useState<LocalFileDialogMode | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -93,7 +102,22 @@ const ProjectMenu = () => {
 	const reselectInputRef = useRef<HTMLInputElement>(null);
 	const reselectRoleRef = useRef<string | null>(null);
 
-	const hasWork = Boolean(mainPdf || markerPdf || bookletPdf);
+	const hasWork = Boolean(
+		mainPdf ||
+			markerPdf ||
+			bookletPdf ||
+			cardsDeck.length > 0 ||
+			cardsLayout.sharedBack
+	);
+	useEffect(() => {
+		setMeta((prev) => {
+			if (isUntitledProjectName(prev.name)) {
+				return prev.name === untitledName ? prev : { ...prev, name: untitledName };
+			}
+			return prev;
+		});
+	}, [meta.name, setMeta, untitledName]);
+
 	const unsavedPaths =
 		available === true &&
 		((mainPdf && !paths.main) || (markerPdf && !paths.marker) || (bookletPdf && !paths.booklet));
@@ -107,10 +131,10 @@ const ProjectMenu = () => {
 			setMissing(missingFiles);
 			setNotice({
 				severity: 'warning',
-				text: `Project restored, but ${missingFiles.length} PDF(s) could not be loaded. Re-select each missing file by name.`,
+				text: t('projectRestoredMissing', { count: missingFiles.length }),
 			});
 		} else if (!silent) {
-			setNotice({ severity: 'success', text: `Opened "${name}"` });
+			setNotice({ severity: 'success', text: t('openedProject', { name }) });
 		}
 	};
 
@@ -130,7 +154,7 @@ const ProjectMenu = () => {
 			if (!silent) {
 				setNotice({
 					severity: 'error',
-					text: err instanceof Error ? err.message : 'Could not open project',
+					text: err instanceof Error ? err.message : t('couldNotOpenProject'),
 				});
 			}
 		} finally {
@@ -146,7 +170,7 @@ const ProjectMenu = () => {
 			if (!silent) {
 				setNotice({
 					severity: 'error',
-					text: err instanceof Error ? err.message : 'Could not open project',
+					text: err instanceof Error ? err.message : t('couldNotOpenProject'),
 				});
 			}
 		}
@@ -159,17 +183,15 @@ const ProjectMenu = () => {
 			await writeLocalBytes(projectPath, bytes);
 			setMeta((prev) => ({ ...prev, path: projectPath }));
 			localStorage.setItem(LAST_PROJECT_KEY, projectPath);
-			const warn = unsavedPaths
-				? ' Some PDFs were picked without a file path; the project file still contains the PDF bytes.'
-				: '';
+			const warn = unsavedPaths ? t('unsavedPdfPathsWarn') : '';
 			setNotice({
 				severity: warn ? 'warning' : 'success',
-				text: `Saved to ${projectPath}.${warn}`,
+				text: t('savedToPath', { path: projectPath, warn }),
 			});
 		} catch (err) {
 			setNotice({
 				severity: 'error',
-				text: err instanceof Error ? err.message : 'Could not save project',
+				text: err instanceof Error ? err.message : t('couldNotSaveProject'),
 			});
 		} finally {
 			setBusy(false);
@@ -188,7 +210,7 @@ const ProjectMenu = () => {
 						suggestedName: fileName,
 						types: [
 							{
-								description: 'Cricut Marker Studio project',
+								description: t('projectFileDescription'),
 								accept: { 'application/octet-stream': [PROJECT_EXTENSION] },
 							},
 						],
@@ -196,11 +218,11 @@ const ProjectMenu = () => {
 					const writable = await handle.createWritable();
 					await writable.write(arrayBufferBytes(bytes));
 					await writable.close();
-					setNotice({ severity: 'success', text: `Saved "${fileName}"` });
+					setNotice({ severity: 'success', text: t('savedFile', { name: fileName }) });
 					return;
 				} catch (err) {
 					if (err instanceof DOMException && err.name === 'AbortError') {
-						setNotice({ severity: 'error', text: 'Save cancelled.' });
+						setNotice({ severity: 'error', text: t('saveCancelled') });
 						return;
 					}
 				}
@@ -208,12 +230,12 @@ const ProjectMenu = () => {
 			downloadBytes(bytes, fileName);
 			setNotice({
 				severity: 'success',
-				text: `Downloaded "${fileName}". Keep this file to reopen the project.`,
+				text: t('downloadedFile', { name: fileName }),
 			});
 		} catch (err) {
 			setNotice({
 				severity: 'error',
-				text: err instanceof Error ? err.message : 'Could not save project',
+				text: err instanceof Error ? err.message : t('couldNotSaveProject'),
 			});
 		} finally {
 			setBusy(false);
@@ -238,7 +260,7 @@ const ProjectMenu = () => {
 	}, []);
 
 	const handleNew = () => {
-		if (hasWork && !window.confirm('Start a new project? Unsaved changes will be lost.')) return;
+		if (hasWork && !window.confirm(t('newProjectConfirm'))) return;
 		resetWorkspace(store);
 		localStorage.removeItem(LAST_PROJECT_KEY);
 		setMissing([]);
@@ -271,7 +293,7 @@ const ProjectMenu = () => {
 		} catch (err) {
 			setNotice({
 				severity: 'error',
-				text: err instanceof Error ? err.message : 'Could not open project',
+				text: err instanceof Error ? err.message : t('couldNotOpenProject'),
 			});
 		}
 	};
@@ -309,16 +331,21 @@ const ProjectMenu = () => {
 					mb: 1.25,
 				}}
 			>
-				<TextField
-					size="small"
-					fullWidth
-					label="Project name"
-					value={meta.name}
-					onChange={(e) => setMeta((prev) => ({ ...prev, name: e.target.value }))}
-					onBlur={() =>
-						setMeta((prev) => ({ ...prev, name: prev.name.trim() || DEFAULT_PROJECT_NAME }))
-					}
-				/>
+				<FieldWithHelp
+					label={t('projectName')}
+					help={t('projectNameHelp')}
+				>
+					<TextField
+						size="small"
+						fullWidth
+						label={t('projectName')}
+						value={meta.name}
+						onChange={(e) => setMeta((prev) => ({ ...prev, name: e.target.value }))}
+						onBlur={() =>
+							setMeta((prev) => ({ ...prev, name: prev.name.trim() || untitledProjectName() }))
+						}
+					/>
+				</FieldWithHelp>
 				<Box
 					sx={{
 						display: 'grid',
@@ -334,7 +361,7 @@ const ProjectMenu = () => {
 						disabled={busy}
 						sx={actionButtonSx}
 					>
-						New
+						{t('newProject')}
 					</Button>
 					<Button
 						size="small"
@@ -343,7 +370,7 @@ const ProjectMenu = () => {
 						disabled={busy}
 						sx={actionButtonSx}
 					>
-						Open
+						{t('openProject')}
 					</Button>
 					<Button
 						size="small"
@@ -353,7 +380,7 @@ const ProjectMenu = () => {
 						disabled={busy}
 						sx={actionButtonSx}
 					>
-						Save
+						{t('saveProject')}
 					</Button>
 					<Button
 						size="small"
@@ -362,13 +389,13 @@ const ProjectMenu = () => {
 						disabled={busy}
 						sx={actionButtonSx}
 					>
-						Save as
+						{t('saveProjectAs')}
 					</Button>
 				</Box>
 			</Box>
 			{available === false && (
 				<Alert severity="info" sx={{ mb: 1.25, py: 0.25 }}>
-					Save downloads a .cmsproj file that includes the loaded PDFs.
+					{t('saveDownloadsHint')}
 				</Alert>
 			)}
 			<input
@@ -396,7 +423,7 @@ const ProjectMenu = () => {
 						void applyReselectedPdf(role, file).catch((err) => {
 							setNotice({
 								severity: 'error',
-								text: err instanceof Error ? err.message : 'Could not load PDF',
+								text: err instanceof Error ? err.message : t('couldNotLoadPdf'),
 							});
 						});
 					}
@@ -414,12 +441,11 @@ const ProjectMenu = () => {
 					else void openFromPath(p);
 				}}
 			/>
-			<Dialog open={missing.length > 0} onClose={() => setMissing([])}>
-				<DialogTitle>Re-select missing PDFs</DialogTitle>
+			<AppDialog open={missing.length > 0} onClose={() => setMissing([])}>
+				<DialogTitle>{t('reselectMissingTitle')}</DialogTitle>
 				<DialogContent>
 					<Typography variant="body2" sx={{ mb: 1.5 }}>
-						This older project file stores PDF paths, not the PDF bytes. Choose
-						each missing file to finish restoring the workspace.
+						{t('reselectMissingBody')}
 					</Typography>
 					<Stack spacing={1}>
 						{missing.map((item) => (
@@ -439,16 +465,16 @@ const ProjectMenu = () => {
 										reselectInputRef.current?.click();
 									}}
 								>
-									Choose file
+									{t('chooseFile')}
 								</Button>
 							</Stack>
 						))}
 					</Stack>
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={() => setMissing([])}>Close</Button>
+					<Button onClick={() => setMissing([])}>{t('close')}</Button>
 				</DialogActions>
-			</Dialog>
+			</AppDialog>
 			<Snackbar
 				open={notice !== null}
 				autoHideDuration={notice?.severity === 'success' ? 4000 : 10000}
