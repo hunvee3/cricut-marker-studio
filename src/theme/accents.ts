@@ -12,14 +12,14 @@ export const accents = {
 export type AccentTone = { accent: string; soft: string };
 
 export const sectionCardSx = (tone: AccentTone) => ({
-	p: 2,
+	p: { xs: 1.5, md: 2 },
 	borderRadius: 1,
 	border: '1px solid',
 	borderColor: 'divider',
 	bgcolor: 'background.paper',
 	backgroundImage: `linear-gradient(135deg, ${tone.soft} 0%, transparent 58%)`,
 	position: 'relative' as const,
-	overflow: 'hidden',
+	overflow: 'visible',
 	'&::before': {
 		content: '""',
 		position: 'absolute',

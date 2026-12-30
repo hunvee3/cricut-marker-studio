@@ -1,5 +1,6 @@
 import {
 	Alert,
+	Box,
 	Button,
 	Dialog,
 	DialogActions,
@@ -41,6 +42,12 @@ import bookletSourcePdfAtom from '../../store/atoms/bookletSourcePdfAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { arrayBufferBytes } from '../../helpers/arrayBufferBytes';
 
+const actionButtonSx = {
+	minWidth: 0,
+	px: { xs: 0.5, sm: 1.25 },
+	'& .MuiButton-startIcon': { mr: { xs: 0.25, sm: 0.75 } },
+} as const;
+
 const LAST_PROJECT_KEY = 'cms.lastProject';
 
 type Notice = { severity: 'success' | 'warning' | 'error'; text: string };
@@ -53,7 +60,7 @@ type SaveFilePickerWindow = Window & {
 };
 
 const downloadBytes = (bytes: Uint8Array, fileName: string) => {
-	const blob = new Blob([arrayBufferBytes(bytes)], { type: 'application/zip' });
+	const blob = new Blob([arrayBufferBytes(bytes)], { type: 'application/octet-stream' });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement('a');
 	a.href = url;
@@ -182,7 +189,7 @@ const ProjectMenu = () => {
 						types: [
 							{
 								description: 'Cricut Marker Studio project',
-								accept: { 'application/zip': [PROJECT_EXTENSION] },
+								accept: { 'application/octet-stream': [PROJECT_EXTENSION] },
 							},
 						],
 					});
@@ -293,64 +300,81 @@ const ProjectMenu = () => {
 
 	return (
 		<>
-			<Stack
-				direction="row"
-				spacing={1}
-				alignItems="center"
-				flexWrap="wrap"
-				useFlexGap
-				sx={{ mb: 1.5 }}
+			<Box
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: { xs: '1fr', sm: 'minmax(160px, 1fr) auto' },
+					gap: 1,
+					alignItems: 'center',
+					mb: 1.25,
+				}}
 			>
 				<TextField
 					size="small"
+					fullWidth
 					label="Project name"
 					value={meta.name}
 					onChange={(e) => setMeta((prev) => ({ ...prev, name: e.target.value }))}
 					onBlur={() =>
 						setMeta((prev) => ({ ...prev, name: prev.name.trim() || DEFAULT_PROJECT_NAME }))
 					}
-					sx={{ minWidth: 220 }}
 				/>
-				<Button size="small" startIcon={<NoteAddOutlinedIcon />} onClick={handleNew} disabled={busy}>
-					New
-				</Button>
-				<Button
-					size="small"
-					startIcon={<FolderOpenOutlinedIcon />}
-					onClick={handleOpen}
-					disabled={busy}
+				<Box
+					sx={{
+						display: 'grid',
+						gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+						gap: 0.75,
+						width: { xs: '100%', sm: 'auto' },
+					}}
 				>
-					Open
-				</Button>
-				<Button
-					size="small"
-					variant="contained"
-					startIcon={<SaveOutlinedIcon />}
-					onClick={handleSave}
-					disabled={busy}
-				>
-					Save
-				</Button>
-				<Button
-					size="small"
-					startIcon={<SaveAsOutlinedIcon />}
-					onClick={handleSaveAs}
-					disabled={busy}
-				>
-					Save as…
-				</Button>
-			</Stack>
+					<Button
+						size="small"
+						startIcon={<NoteAddOutlinedIcon />}
+						onClick={handleNew}
+						disabled={busy}
+						sx={actionButtonSx}
+					>
+						New
+					</Button>
+					<Button
+						size="small"
+						startIcon={<FolderOpenOutlinedIcon />}
+						onClick={handleOpen}
+						disabled={busy}
+						sx={actionButtonSx}
+					>
+						Open
+					</Button>
+					<Button
+						size="small"
+						variant="contained"
+						startIcon={<SaveOutlinedIcon />}
+						onClick={handleSave}
+						disabled={busy}
+						sx={actionButtonSx}
+					>
+						Save
+					</Button>
+					<Button
+						size="small"
+						startIcon={<SaveAsOutlinedIcon />}
+						onClick={handleSaveAs}
+						disabled={busy}
+						sx={actionButtonSx}
+					>
+						Save as
+					</Button>
+				</Box>
+			</Box>
 			{available === false && (
-				<Alert severity="info" sx={{ mb: 1.5 }}>
-					Open and Save use a self-contained .cmsproj file. The project download
-					includes every loaded PDF, so you can reopen it here without picking
-					those PDFs again.
+				<Alert severity="info" sx={{ mb: 1.25, py: 0.25 }}>
+					Save downloads a .cmsproj file that includes the loaded PDFs.
 				</Alert>
 			)}
 			<input
 				ref={openInputRef}
 				type="file"
-				accept=".cmsproj,application/zip,application/json"
+				accept=".cmsproj,application/octet-stream,application/json"
 				hidden
 				onChange={(e) => {
 					const file = e.target.files?.[0];

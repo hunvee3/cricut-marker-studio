@@ -18,7 +18,7 @@ Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/re
 ### Markers workspace
 
 - **Main + marker PDF upload** — Load a base document and a marker/overlay PDF in the browser (no server upload).
-- **Interactive overlay preview** — Page 1 composite for alignment; arrow keys nudge the marker by 1 PDF point. Rotate the main PDF and the marker PDF independently in 90° steps. Zoom and both PDF opacities are preview-only aids.
+- **Interactive overlay preview** — Page 1 composite for alignment. Arrow keys or the on-screen Move buttons nudge the marker by 1 PDF point. Rotate the main PDF and the marker PDF independently in 90° steps. Zoom and both PDF opacities are preview-only aids. The layout adapts to phone and desktop screens.
 - **Main 90° / 270°** — Preview and Generate use the closer A4 orientation. Overflow is center-cropped (not scaled). A warning appears when content is cropped; Generate stays available.
 - **Top-left crop on generate** — Oversized marker pages are cropped to the destination page size (not scaled), then overlaid.
 - **Enable cut** — Draw rectangles on the preview; Generate removes marker content inside those regions as clear holes (main page shows through).
@@ -42,9 +42,9 @@ Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/re
 
 All processing runs locally in the browser.
 
-Project files use the `.cmsproj` extension. Newly saved files are version 2 ZIP archives that embed `project.json` plus the full bytes of each loaded PDF (`main.pdf`, `marker.pdf`, `booklet.pdf` when present). Open restores those PDFs and settings with no PDF re-selection. Preview zoom and PDF opacities are not stored.
+Project files use the `.cmsproj` extension. Newly saved files are a compressed Cricut Marker Studio container (not a ZIP). The container stores `project.json` plus the original bytes of each loaded PDF (`main.pdf`, `marker.pdf`, `booklet.pdf` when present). Compression is lossless: opened PDFs match the files that were saved. Open restores those PDFs and settings with no PDF re-selection. Preview zoom and PDF opacities are not stored.
 
-On GitHub Pages the app is a static site: PDF picking uses the browser file dialog, and Open/Save use a browser file picker or download of the same self-contained `.cmsproj` file. Local `npm run dev` / `npm run preview` can still pick a disk path. Older version 1 path-only `.cmsproj` files still open: PDFs load from stored paths when the local file service can read them; otherwise the app asks you to re-select each missing PDF by name.
+On GitHub Pages the app is a static site: PDF picking uses the browser file dialog, and Open/Save use a browser file picker or download of the same self-contained `.cmsproj` file. Local `npm run dev` / `npm run preview` can still pick a disk path. Older version 1 path-only `.cmsproj` files still open: PDFs load from stored paths when the local file service can read them; otherwise the app asks you to re-select each missing PDF by name. Older ZIP `.cmsproj` files from earlier saves still open.
 
 ## Getting started
 
@@ -70,7 +70,7 @@ Open the URL printed by Vite (typically `http://localhost:5173`).
 
 1. Open the **Markers** tab.
 2. Upload the main PDF and the marker PDF.
-3. Align the marker in the overlay preview (arrow keys). Rotate either document if needed; use zoom and PDF opacities only as visual aids.
+3. Align the marker in the overlay preview (arrow keys or Move buttons). Rotate either document if needed; use zoom and PDF opacities only as visual aids.
 4. Optionally enable cut and draw regions; set printer compensation for duplex/home printers.
 5. Click **Generate overlay** and review the PDF in the new tab.
 

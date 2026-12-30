@@ -4,10 +4,13 @@ import {
 	Box,
 	IconButton,
 	Slider,
-	Stack,
 	Tooltip,
 	Typography,
 } from '@mui/material';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import RotateLeftIcon from '@mui/icons-material/RotateLeft';
 import RotateRightIcon from '@mui/icons-material/RotateRight';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
@@ -60,8 +63,15 @@ type DraftCss = {
 	height: number;
 };
 
-const MAX_PREVIEW_WIDTH = 520;
 const px = (n: number) => `${n}px`;
+
+const TOOL_BTN_SX = { width: 40, height: 40, flexShrink: 0 };
+
+const SLIDER_SX = {
+	flex: 1,
+	minWidth: 72,
+	mx: 0.75,
+};
 
 const GUIDE_SX = {
 	position: 'absolute' as const,
@@ -80,18 +90,20 @@ const ControlGroup = ({
 	tone?: { accent: string; soft: string };
 	children: ReactNode;
 }) => (
-	<Stack
-		direction="row"
-		spacing={0.25}
-		alignItems="center"
+	<Box
 		sx={{
-			px: 0.75,
-			py: 0.25,
+			display: 'grid',
+			gridTemplateColumns: 'minmax(76px, auto) minmax(0, 1fr)',
+			alignItems: 'center',
+			columnGap: 0.5,
+			width: '100%',
+			minHeight: 48,
+			px: 1,
+			boxSizing: 'border-box',
 			borderRadius: 1,
 			border: '1px solid',
 			borderColor: 'divider',
 			bgcolor: tone?.soft ?? 'background.default',
-			minHeight: 36,
 		}}
 	>
 		<Typography
@@ -99,14 +111,13 @@ const ControlGroup = ({
 			sx={{
 				fontWeight: 700,
 				color: tone?.accent ?? 'text.secondary',
-				px: 0.5,
 				whiteSpace: 'nowrap',
 			}}
 		>
 			{label}
 		</Typography>
-		{children}
-	</Stack>
+		<Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>{children}</Box>
+	</Box>
 );
 
 const rotatedLayerStyle = (
@@ -240,7 +251,7 @@ const OverlayPreview = () => {
 
 	const fitScale = useMemo(() => {
 		if (!dest) return 1;
-		const available = Math.max(120, Math.min(MAX_PREVIEW_WIDTH, viewportWidth));
+		const available = Math.max(120, viewportWidth);
 		return Math.min(1, available / dest.widthPts);
 	}, [dest, viewportWidth]);
 
@@ -257,28 +268,55 @@ const OverlayPreview = () => {
 		setMarkerRotation((prev) => addQuarterTurn(prev, deltaTurn));
 	};
 
+	const nudge = (dx: number, dy: number) => {
+		if (!mainLayer || !markerLayer) return;
+		setDelta((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+	};
+
+	const holdTimer = useRef<number | null>(null);
+	const holdRepeat = useRef<number | null>(null);
+
+	const stopHoldNudge = () => {
+		if (holdTimer.current !== null) {
+			window.clearTimeout(holdTimer.current);
+			holdTimer.current = null;
+		}
+		if (holdRepeat.current !== null) {
+			window.clearInterval(holdRepeat.current);
+			holdRepeat.current = null;
+		}
+	};
+
+	const startHoldNudge = (dx: number, dy: number) => {
+		stopHoldNudge();
+		nudge(dx, dy);
+		holdTimer.current = window.setTimeout(() => {
+			holdRepeat.current = window.setInterval(() => nudge(dx, dy), 80);
+		}, 280);
+	};
+
+	useEffect(() => () => stopHoldNudge(), []);
+
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (!mainLayer || !markerLayer) return;
 
-		let next = delta;
 		switch (event.key) {
 			case 'ArrowRight':
-				next = { ...delta, x: delta.x + 1 };
+				nudge(1, 0);
 				break;
 			case 'ArrowLeft':
-				next = { ...delta, x: delta.x - 1 };
+				nudge(-1, 0);
 				break;
 			case 'ArrowUp':
-				next = { ...delta, y: delta.y + 1 };
+				nudge(0, 1);
 				break;
 			case 'ArrowDown':
-				next = { ...delta, y: delta.y - 1 };
+				nudge(0, -1);
 				break;
 			default:
 				return;
 		}
 		event.preventDefault();
-		setDelta(next);
 	};
 
 	const stagePoint = (clientX: number, clientY: number) => {
@@ -400,13 +438,15 @@ const OverlayPreview = () => {
 	const controlsDisabled = !previewReady;
 
 	const toolbar = (
-		<Stack
-			direction="row"
-			spacing={1}
-			alignItems="center"
-			flexWrap="wrap"
-			useFlexGap
-			sx={{ mb: 1, flexShrink: 0 }}
+		<Box
+			sx={{
+				display: 'grid',
+				gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+				gap: 1,
+				mb: 1,
+				flexShrink: 0,
+				width: '100%',
+			}}
 		>
 			<ControlGroup label={`Main ${mainRotation}°`} tone={accents.main}>
 				<Tooltip title="Rotate main 90° counter-clockwise">
@@ -416,6 +456,7 @@ const OverlayPreview = () => {
 							disabled={controlsDisabled}
 							onClick={() => rotateMain(90)}
 							aria-label="Rotate main counter-clockwise"
+							sx={TOOL_BTN_SX}
 						>
 							<RotateLeftIcon fontSize="small" />
 						</IconButton>
@@ -428,6 +469,7 @@ const OverlayPreview = () => {
 							disabled={controlsDisabled}
 							onClick={() => rotateMain(-90)}
 							aria-label="Rotate main clockwise"
+							sx={TOOL_BTN_SX}
 						>
 							<RotateRightIcon fontSize="small" />
 						</IconButton>
@@ -445,7 +487,7 @@ const OverlayPreview = () => {
 							setMainOpacity(clampMainOpacity(Array.isArray(value) ? value[0] : value))
 						}
 						aria-label="Main opacity"
-						sx={{ width: 88, mx: 1 }}
+						sx={SLIDER_SX}
 					/>
 				</Tooltip>
 			</ControlGroup>
@@ -457,6 +499,7 @@ const OverlayPreview = () => {
 							disabled={controlsDisabled}
 							onClick={() => rotateMarker(90)}
 							aria-label="Rotate marker counter-clockwise"
+							sx={TOOL_BTN_SX}
 						>
 							<RotateLeftIcon fontSize="small" />
 						</IconButton>
@@ -469,6 +512,7 @@ const OverlayPreview = () => {
 							disabled={controlsDisabled}
 							onClick={() => rotateMarker(-90)}
 							aria-label="Rotate marker clockwise"
+							sx={TOOL_BTN_SX}
 						>
 							<RotateRightIcon fontSize="small" />
 						</IconButton>
@@ -486,40 +530,84 @@ const OverlayPreview = () => {
 							setMarkerOpacity(clampMarkerOpacity(Array.isArray(value) ? value[0] : value))
 						}
 						aria-label="Marker opacity"
-						sx={{ width: 88, mx: 1 }}
+						sx={SLIDER_SX}
 					/>
 				</Tooltip>
 			</ControlGroup>
 			<ControlGroup label="Zoom">
-				<Tooltip title="Zoom out">
-					<span>
-						<IconButton
-							size="small"
-							disabled={controlsDisabled || zoom <= PREVIEW_ZOOM_MIN}
-							onClick={() => setZoom((prev) => clampPreviewZoom(prev - PREVIEW_ZOOM_STEP))}
-							aria-label="Zoom out"
-						>
-							<ZoomOutIcon fontSize="small" />
-						</IconButton>
-					</span>
-				</Tooltip>
-				<Typography variant="caption" sx={{ minWidth: 36, textAlign: 'center' }}>
+				<IconButton
+					size="small"
+					disabled={controlsDisabled || zoom <= PREVIEW_ZOOM_MIN}
+					onClick={() => setZoom((prev) => clampPreviewZoom(prev - PREVIEW_ZOOM_STEP))}
+					aria-label="Zoom out"
+					sx={TOOL_BTN_SX}
+				>
+					<ZoomOutIcon fontSize="small" />
+				</IconButton>
+				<Typography variant="caption" sx={{ minWidth: 44, textAlign: 'center', fontWeight: 700 }}>
 					{Math.round(zoom * 100)}%
 				</Typography>
-				<Tooltip title="Zoom in">
-					<span>
-						<IconButton
-							size="small"
-							disabled={controlsDisabled || zoom >= PREVIEW_ZOOM_MAX}
-							onClick={() => setZoom((prev) => clampPreviewZoom(prev + PREVIEW_ZOOM_STEP))}
-							aria-label="Zoom in"
-						>
-							<ZoomInIcon fontSize="small" />
-						</IconButton>
-					</span>
-				</Tooltip>
+				<IconButton
+					size="small"
+					disabled={controlsDisabled || zoom >= PREVIEW_ZOOM_MAX}
+					onClick={() => setZoom((prev) => clampPreviewZoom(prev + PREVIEW_ZOOM_STEP))}
+					aria-label="Zoom in"
+					sx={TOOL_BTN_SX}
+				>
+					<ZoomInIcon fontSize="small" />
+				</IconButton>
 			</ControlGroup>
-		</Stack>
+			<ControlGroup label="Move">
+				<IconButton
+					size="small"
+					disabled={controlsDisabled}
+					onPointerDown={() => startHoldNudge(-1, 0)}
+					onPointerUp={stopHoldNudge}
+					onPointerLeave={stopHoldNudge}
+					onPointerCancel={stopHoldNudge}
+					aria-label="Move marker left"
+					sx={TOOL_BTN_SX}
+				>
+					<KeyboardArrowLeftIcon fontSize="small" />
+				</IconButton>
+				<IconButton
+					size="small"
+					disabled={controlsDisabled}
+					onPointerDown={() => startHoldNudge(0, 1)}
+					onPointerUp={stopHoldNudge}
+					onPointerLeave={stopHoldNudge}
+					onPointerCancel={stopHoldNudge}
+					aria-label="Move marker up"
+					sx={TOOL_BTN_SX}
+				>
+					<KeyboardArrowUpIcon fontSize="small" />
+				</IconButton>
+				<IconButton
+					size="small"
+					disabled={controlsDisabled}
+					onPointerDown={() => startHoldNudge(0, -1)}
+					onPointerUp={stopHoldNudge}
+					onPointerLeave={stopHoldNudge}
+					onPointerCancel={stopHoldNudge}
+					aria-label="Move marker down"
+					sx={TOOL_BTN_SX}
+				>
+					<KeyboardArrowDownIcon fontSize="small" />
+				</IconButton>
+				<IconButton
+					size="small"
+					disabled={controlsDisabled}
+					onPointerDown={() => startHoldNudge(1, 0)}
+					onPointerUp={stopHoldNudge}
+					onPointerLeave={stopHoldNudge}
+					onPointerCancel={stopHoldNudge}
+					aria-label="Move marker right"
+					sx={TOOL_BTN_SX}
+				>
+					<KeyboardArrowRightIcon fontSize="small" />
+				</IconButton>
+			</ControlGroup>
+		</Box>
 	);
 
 	if (!mainLayer || !markerLayer || !dest) {

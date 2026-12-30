@@ -214,7 +214,14 @@ const PrinterCompensationPanel = () => {
 							</Tooltip>
 						))}
 					</Box>
-					<Stack direction="row" spacing={1} sx={{ mt: 1.25 }} flexWrap="wrap" useFlexGap>
+					<Box
+						sx={{
+							display: 'grid',
+							gridTemplateColumns: { xs: '1fr', sm: '1fr auto' },
+							gap: 1,
+							mt: 1.25,
+						}}
+					>
 						<Button
 							variant="contained"
 							size="small"
@@ -246,7 +253,7 @@ const PrinterCompensationPanel = () => {
 						>
 							Clear all
 						</Button>
-					</Stack>
+					</Box>
 				</Box>
 			</Collapse>
 

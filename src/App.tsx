@@ -30,8 +30,8 @@ function App() {
 			<Box
 				component="header"
 				sx={{
-					px: { xs: 2.5, md: 5 },
-					pt: 2.75,
+					px: { xs: 1.5, md: 4 },
+					pt: { xs: 1.75, md: 2.5 },
 					pb: 0,
 					borderBottom: '1px solid',
 					borderColor: 'divider',
@@ -55,8 +55,8 @@ function App() {
 					component="h1"
 					sx={{
 						color: accents.main.accent,
-						mb: 1.5,
-						fontSize: { xs: '1.5rem', sm: '2.125rem' },
+						mb: { xs: 1, md: 1.5 },
+						fontSize: { xs: '1.35rem', sm: '2.125rem' },
 						lineHeight: 1.2,
 					}}
 				>
@@ -91,7 +91,8 @@ function App() {
 			</Box>
 			<Box
 				sx={{
-					p: { xs: 1.5, sm: 2, md: 4 },
+					p: { xs: 1.25, sm: 2, md: 3 },
+					pb: { xs: 2, md: 3 },
 					maxWidth: 1180,
 					width: '100%',
 					mx: 'auto',
