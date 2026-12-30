@@ -1,7 +1,8 @@
 import 'pdfjs-dist/build/pdf.worker.min.mjs';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Box, Tab, Tabs, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useActiveTabAtom, type WorkspaceTab } from './store/atoms/projectAtoms';
+import ProjectMenu from './components/molecules/ProjectMenu';
 import MarkersWorkspace from './components/organisms/MarkersWorkspace';
 import BookletWorkspace from './components/organisms/BookletWorkspace';
 import { accents } from './theme/accents';
@@ -11,10 +12,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 	import.meta.url
 ).toString();
 
-type WorkspaceTab = 'markers' | 'booklet';
-
 function App() {
-	const [tab, setTab] = useState<WorkspaceTab>('markers');
+	const [tab, setTab] = useActiveTabAtom();
 
 	return (
 		<Box
@@ -63,6 +62,7 @@ function App() {
 				>
 					Cricut Marker Studio
 				</Typography>
+				<Box sx={{ mb: 1 }}><ProjectMenu /></Box>
 				<Tabs
 					value={tab}
 					onChange={(_, next: WorkspaceTab) => setTab(next)}

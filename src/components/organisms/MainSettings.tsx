@@ -1,28 +1,30 @@
 import { Typography } from '@mui/material';
-import UploadInput from '../molecules/UploadInput';
+import { useSetAtom } from 'jotai';
+import PdfPickerInput from '../molecules/PdfPickerInput';
 import { useMainPDFAtom } from '../../store/atoms/mainPDFAtom';
 import { useOffsetAtom } from '../../store/atoms/offsetAtom';
 import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
+import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import { resetAlignmentDelta } from '../../helpers/resetAlignmentDelta';
 
 const MainSettings = () => {
 	const [pdf, setPdf] = useMainPDFAtom();
 	const [, setOffset] = useOffsetAtom();
 	const [, setCutRegions] = useCutRegionsAtom();
-	const handlePDFChanged = (event: React.ChangeEvent<HTMLInputElement>) => {
-		const files = event.target.files;
-		if (files && files.length > 0) {
-			setOffset(resetAlignmentDelta());
-			setCutRegions([]);
-			setPdf({ file: files[0], url: URL.createObjectURL(files[0]) });
-		}
+	const setPaths = useSetAtom(documentPathsAtom);
+	const handleFile = (file: File, path: string | null) => {
+		if (pdf?.url) URL.revokeObjectURL(pdf.url);
+		setOffset(resetAlignmentDelta());
+		setCutRegions([]);
+		setPdf({ file, url: URL.createObjectURL(file) });
+		setPaths((prev) => ({ ...prev, main: path }));
 	};
 	return (
 		<>
-			<UploadInput
+			<PdfPickerInput
 				buttonText={pdf ? 'Replace' : 'Choose file'}
 				inputLabel="Document"
-				onChange={handlePDFChanged}
+				onFile={handleFile}
 			/>
 			<Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
 				{pdf?.file.name ?? 'No document selected'}

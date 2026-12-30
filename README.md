@@ -4,6 +4,8 @@ Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/re
 
 **Repository:** [hunvee3/cricut-marker-studio](https://github.com/hunvee3/cricut-marker-studio)
 
+**Live app:** [hunvee3.github.io/cricut-marker-studio](https://hunvee3.github.io/cricut-marker-studio/)
+
 ## Features
 
 ### Markers workspace
@@ -31,6 +33,8 @@ Client-side web app for preparing print-and-play (PnP) PDFs: overlay a marker/re
 | PDF | pdf-lib (compose/export), pdf.js (preview rasters) |
 
 All processing runs locally in the browser.
+
+On GitHub Pages the app is a static site: PDF picking uses the browser file dialog, and project save/load with real disk paths needs `npm run dev` or `npm run preview`.
 
 ## Getting started
 
@@ -81,4 +85,4 @@ docs/               # Extended feature notes
 
 ## License
 
-Private project (`package.json` marks the package as private). Add an explicit license file if you publish or distribute the code.
+No license file is included yet. Add one before redistributing the code.

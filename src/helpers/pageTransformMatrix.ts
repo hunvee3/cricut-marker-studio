@@ -30,7 +30,7 @@ export const isIdentityPageTransform = (t: PageTransform): boolean =>
 	asFinite(t.skewMm) === 0;
 
 /**
- * Build CTM for printer compensation: offset → rotation (top-center, +CCW) → skew (top fixed).
+ * Build CTM for printer compensation: offset → rotation (top-left, +CCW) → skew (top fixed).
  */
 export const buildPageTransformMatrix = (
 	t: PageTransform,
@@ -55,7 +55,7 @@ export const buildPageTransformMatrix = (
 
 	const mOffset: AffineMatrix = [1, 0, 0, 1, offsetX, offsetY];
 
-	const cx = pageWidth / 2;
+	const cx = 0;
 	const cy = pageHeight;
 	const tToOrigin: AffineMatrix = [1, 0, 0, 1, -cx, -cy];
 	const mRotate: AffineMatrix = [cos, sin, -sin, cos, 0, 0];

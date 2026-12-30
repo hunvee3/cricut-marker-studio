@@ -8,7 +8,9 @@ import {
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import StraightenOutlinedIcon from '@mui/icons-material/StraightenOutlined';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import UploadInput from '../molecules/UploadInput';
+import { useSetAtom } from 'jotai';
+import PdfPickerInput from '../molecules/PdfPickerInput';
+import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import GeneratePanel from '../molecules/GeneratePanel';
 import { accents, sectionCardSx, type AccentTone } from '../../theme/accents';
 import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom';
@@ -67,6 +69,7 @@ const BookletSettings = () => {
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const [loadError, setLoadError] = useState<string | null>(null);
+	const setPaths = useSetAtom(documentPathsAtom);
 
 	useEffect(() => {
 		setHeightDraft(String(contentHeightMm));
@@ -88,10 +91,7 @@ const BookletSettings = () => {
 
 	const ready = Boolean(source);
 
-	const handlePDFChanged = async (event: React.ChangeEvent<HTMLInputElement>) => {
-		const files = event.target.files;
-		if (!files || files.length === 0) return;
-		const file = files[0];
+	const handleFile = async (file: File, path: string | null) => {
 		setLoadError(null);
 		try {
 			const meta = await loadBookletSourceMeta(file);
@@ -105,6 +105,7 @@ const BookletSettings = () => {
 				pageWidthPt: meta.pageWidthPt,
 				pageHeightPt: meta.pageHeightPt,
 			});
+			setPaths((prev) => ({ ...prev, booklet: path }));
 		} catch (error) {
 			console.error(error);
 			setLoadError(
@@ -113,9 +114,7 @@ const BookletSettings = () => {
 					: 'Could not load that PDF. Please choose a valid file.'
 			);
 		}
-		event.target.value = '';
 	};
-
 	const commitHeight = () => {
 		const next = parseMmField(heightDraft, contentHeightMm);
 		setContentHeightMm(next);
@@ -160,10 +159,10 @@ const BookletSettings = () => {
 				icon={<DescriptionOutlinedIcon sx={{ fontSize: 18 }} />}
 				title="Source PDF"
 			>
-				<UploadInput
+				<PdfPickerInput
 					buttonText={source ? 'Replace' : 'Choose file'}
 					inputLabel="Booklet document"
-					onChange={handlePDFChanged}
+					onFile={handleFile}
 				/>
 				<Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
 					{source

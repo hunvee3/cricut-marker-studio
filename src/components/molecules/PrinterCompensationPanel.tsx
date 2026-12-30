@@ -14,6 +14,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { useMemo, useState } from 'react';
+import { useMainPDFAtom } from '../../store/atoms/mainPDFAtom';
 import {
 	defaultPrinterCompensation,
 	usePrinterTransformAtom,
@@ -21,6 +22,7 @@ import {
 	type PrinterCompensationSettings,
 } from '../../store/atoms/printerTransformAtom';
 import { accents, sectionCardSx } from '../../theme/accents';
+import PrinterCalibrationSheetDialog from './PrinterCalibrationSheetDialog';
 
 type GroupKey = keyof PrinterCompensationSettings;
 
@@ -32,7 +34,7 @@ const fieldConfigs: {
 }[] = [
 	{ key: 'offsetXMm', label: 'X', unit: 'mm', tip: 'Offset X — negative left, positive right' },
 	{ key: 'offsetYMm', label: 'Y', unit: 'mm', tip: 'Offset Y — negative up, positive down' },
-	{ key: 'rotationDeg', label: 'Rot', unit: '°', tip: 'Rotation — positive counter-clockwise, top-center pivot' },
+	{ key: 'rotationDeg', label: 'Rot', unit: '°', tip: 'Rotation — positive counter-clockwise, top-left pivot' },
 	{ key: 'skewMm', label: 'Skew', unit: 'mm', tip: 'Skew — top fixed; negative bottom left, positive right' },
 ];
 
@@ -44,8 +46,10 @@ const parseField = (raw: string): number => {
 
 const PrinterCompensationPanel = () => {
 	const [printerTransform, setPrinterTransform] = usePrinterTransformAtom();
+	const [mainPdf] = useMainPDFAtom();
 	const [group, setGroup] = useState<GroupKey>('odd');
 	const [open, setOpen] = useState(false);
+	const [sheetOpen, setSheetOpen] = useState(false);
 	const tone = group === 'odd' ? accents.printerOdd : accents.printerEven;
 
 	const activeTotal = useMemo(() => {
@@ -210,25 +214,47 @@ const PrinterCompensationPanel = () => {
 							</Tooltip>
 						))}
 					</Box>
-					<Button
-						variant="outlined"
-						size="small"
-						disabled={activeTotal === 0}
-						onClick={clearAll}
-						sx={{
-							mt: 1.25,
-							borderColor: tone.accent,
-							color: tone.accent,
-							'&:hover': {
+					<Stack direction="row" spacing={1} sx={{ mt: 1.25 }} flexWrap="wrap" useFlexGap>
+						<Button
+							variant="contained"
+							size="small"
+							startIcon={<PrintOutlinedIcon />}
+							onClick={(e) => {
+								e.stopPropagation();
+								setSheetOpen(true);
+							}}
+							sx={{
+								bgcolor: tone.accent,
+								'&:hover': { bgcolor: tone.accent, filter: 'brightness(0.92)' },
+							}}
+						>
+							Print calibration sheet
+						</Button>
+						<Button
+							variant="outlined"
+							size="small"
+							disabled={activeTotal === 0}
+							onClick={clearAll}
+							sx={{
 								borderColor: tone.accent,
-								bgcolor: tone.soft,
-							},
-						}}
-					>
-						Clear all
-					</Button>
+								color: tone.accent,
+								'&:hover': {
+									borderColor: tone.accent,
+									bgcolor: tone.soft,
+								},
+							}}
+						>
+							Clear all
+						</Button>
+					</Stack>
 				</Box>
 			</Collapse>
+
+			<PrinterCalibrationSheetDialog
+				open={sheetOpen}
+				mainPdf={mainPdf}
+				onClose={() => setSheetOpen(false)}
+			/>
 		</Box>
 	);
 };
