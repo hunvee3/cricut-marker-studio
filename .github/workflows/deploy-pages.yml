@@ -1,5 +1,6 @@
 name: Deploy to GitHub Pages
 
+# main is the release branch. Merges into main publish GitHub Pages.
 on:
   push:
     branches: [main]

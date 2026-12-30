@@ -1,6 +1,7 @@
 import {
 	clipEvenOdd,
 	endPath,
+	PDFDocument,
 	popGraphicsState,
 	pushGraphicsState,
 	rectangle,
@@ -14,6 +15,9 @@ import { defaultPrinterCompensation } from '../store/atoms/printerTransformAtom'
 import loadPdf from './loadPdf';
 import { prepareMarkerPageForOverlay } from './prepareMarkerPageForOverlay';
 import { applyPrinterCompensation } from './applyPrinterCompensation';
+import { destinationMainPage } from './a4Destination';
+import { drawPageRotatedCentered } from './drawRotatedPage';
+import type { QuarterTurn } from './quarterTurn';
 
 export type GenerateProgress = (percent: number) => void;
 
@@ -21,6 +25,8 @@ export type GenerateOptions = {
 	enableCut?: boolean;
 	cutRegions?: CutRectangle[];
 	printerCompensation?: PrinterCompensationSettings;
+	mainRotation?: QuarterTurn;
+	markerRotation?: QuarterTurn;
 };
 
 const generateMarkers = async (
@@ -39,6 +45,8 @@ const generateMarkers = async (
 	const applyCuts = enableCut && cutRegions.length > 0;
 	const printerCompensation =
 		options.printerCompensation ?? defaultPrinterCompensation();
+	const mainRotation = options.mainRotation ?? 0;
+	const markerRotation = options.markerRotation ?? 0;
 
 	onProgress?.(8);
 	const [mainPdfDoc] = await loadPdf(mainPdf.file);
@@ -48,29 +56,46 @@ const generateMarkers = async (
 
 	const mainPages = mainPdfDoc.getPages();
 	const markerPages = markerPdfDoc.getPages();
+	const outputDoc = await PDFDocument.create();
 
 	// Page pairing: main[i] ↔ marker[i] when both exist.
 	// Extra main pages reuse the last marker page; extra marker pages are ignored.
-	// Default placement pins the prepared marker’s top-left to the main page’s top-left.
+	// Default placement pins the prepared marker’s top-left to the destination
+	// page’s top-left. Destination is original main size, or A4 after 90°/270°.
 	for (let i = 0; i < mainPages.length; i++) {
 		const mainPage = mainPages[i];
 		const markerIndex = Math.min(i, markerPages.length - 1);
 		const markerPage = markerPages[markerIndex];
 
-		const prepared = await prepareMarkerPageForOverlay(
-			mainPdfDoc,
-			markerPage,
-			mainPage
+		const dest = destinationMainPage(
+			{ width: mainPage.getWidth(), height: mainPage.getHeight() },
+			mainRotation
+		);
+		const destPage = outputDoc.addPage([dest.widthPts, dest.heightPts]);
+		const embeddedMain = await outputDoc.embedPage(mainPage);
+		drawPageRotatedCentered(
+			destPage,
+			embeddedMain,
+			mainRotation,
+			dest.widthPts,
+			dest.heightPts
 		);
 
-		const topLeftY = mainPage.getHeight() - prepared.height;
+		const prepared = await prepareMarkerPageForOverlay(
+			outputDoc,
+			markerPage,
+			{ width: dest.widthPts, height: dest.heightPts },
+			markerRotation
+		);
+
+		const topLeftY = destPage.getHeight() - prepared.height;
 		const drawX = prepared.x + delta.x;
 		const drawY = topLeftY + prepared.y + delta.y;
 
 		if (applyCuts) {
-			const pageWidth = mainPage.getWidth();
-			const pageHeight = mainPage.getHeight();
-			mainPage.pushOperators(
+			const pageWidth = destPage.getWidth();
+			const pageHeight = destPage.getHeight();
+			destPage.pushOperators(
 				pushGraphicsState(),
 				rectangle(0, 0, pageWidth, pageHeight),
 				...cutRegions.flatMap((r) => [rectangle(r.x, r.y, r.width, r.height)]),
@@ -79,7 +104,7 @@ const generateMarkers = async (
 			);
 		}
 
-		mainPage.drawPage(prepared.embeddedPage, {
+		destPage.drawPage(prepared.embeddedPage, {
 			x: drawX,
 			y: drawY,
 			width: prepared.width,
@@ -87,7 +112,7 @@ const generateMarkers = async (
 		});
 
 		if (applyCuts) {
-			mainPage.pushOperators(popGraphicsState());
+			destPage.pushOperators(popGraphicsState());
 		}
 
 		const span = mainPages.length || 1;
@@ -96,7 +121,7 @@ const generateMarkers = async (
 
 	onProgress?.(85);
 	const compensated = await applyPrinterCompensation(
-		mainPdfDoc,
+		outputDoc,
 		printerCompensation
 	);
 	onProgress?.(92);
