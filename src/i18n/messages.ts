@@ -1,5 +1,5 @@
 export const en = {
-	appName: 'PNP Mate',
+	appName: 'PNP Studio',
 	language: 'Language',
 	languageEn: 'English',
 	languageEs: 'Español',
@@ -26,7 +26,7 @@ export const en = {
 	unsavedPdfPathsWarn:
 		' Some PDFs were picked without a file path; the project file still contains the PDF bytes.',
 	couldNotSaveProject: 'Could not save project',
-	projectFileDescription: 'PNP Mate project',
+	projectFileDescription: 'PNP Studio project',
 	savedFile: 'Saved "{name}"',
 	saveCancelled: 'Save cancelled.',
 	downloadedFile: 'Downloaded "{name}". Keep this file to reopen the project.',
@@ -382,7 +382,7 @@ export const en = {
 export type MessageKey = keyof typeof en;
 
 export const es: Record<MessageKey, string> = {
-	appName: 'PNP Mate',
+	appName: 'PNP Studio',
 	language: 'Idioma',
 	languageEn: 'English',
 	languageEs: 'Español',
@@ -409,7 +409,7 @@ export const es: Record<MessageKey, string> = {
 	unsavedPdfPathsWarn:
 		' Algunos PDF se eligieron sin ruta de archivo; el proyecto igual contiene los bytes del PDF.',
 	couldNotSaveProject: 'No se pudo guardar el proyecto',
-	projectFileDescription: 'Proyecto de PNP Mate',
+	projectFileDescription: 'Proyecto de PNP Studio',
 	savedFile: 'Se guardó "{name}"',
 	saveCancelled: 'Guardado cancelado.',
 	downloadedFile: 'Se descargó "{name}". Conserva este archivo para reabrir el proyecto.',

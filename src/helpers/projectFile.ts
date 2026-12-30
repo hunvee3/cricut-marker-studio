@@ -256,7 +256,7 @@ const parseJsonObject = (text: string): Record<string, unknown> => {
 	}
 	const o = raw as Record<string, unknown> | null;
 	if (!o || o.format !== PROJECT_FORMAT) {
-		throw new Error('Not a PNP Mate project file.');
+		throw new Error('Not a PNP Studio project file.');
 	}
 	return o;
 };
@@ -373,7 +373,7 @@ export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProjec
 	if (looksLikeZip(bytes)) {
 		return openEmbeddedProject(await unzip(bytes));
 	}
-	throw new Error('Not a PNP Mate project file.');
+	throw new Error('Not a PNP Studio project file.');
 };
 
 /** Legacy text parser kept for callers that still have JSON text. */
