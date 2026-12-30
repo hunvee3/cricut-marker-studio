@@ -1,14 +1,50 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+	Alert,
+	Box,
+	IconButton,
+	Slider,
+	Stack,
+	Tooltip,
+	Typography,
+} from '@mui/material';
+import RotateLeftIcon from '@mui/icons-material/RotateLeft';
+import RotateRightIcon from '@mui/icons-material/RotateRight';
+import ZoomInIcon from '@mui/icons-material/ZoomIn';
+import ZoomOutIcon from '@mui/icons-material/ZoomOut';
+import { accents } from '../../theme/accents';
 import { useMainPDFAtom } from '../../store/atoms/mainPDFAtom';
 import { useMarkerPDFAtom } from '../../store/atoms/markerPDFAtom';
 import { useOffsetAtom } from '../../store/atoms/offsetAtom';
 import { useEnableCutAtom } from '../../store/atoms/enableCutAtom';
 import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
+import { useMainRotationAtom } from '../../store/atoms/mainRotationAtom';
+import { useMarkerRotationAtom } from '../../store/atoms/markerRotationAtom';
+import {
+	clampPreviewZoom,
+	PREVIEW_ZOOM_MAX,
+	PREVIEW_ZOOM_MIN,
+	PREVIEW_ZOOM_STEP,
+	usePreviewZoomAtom,
+} from '../../store/atoms/previewZoomAtom';
+import {
+	clampMarkerOpacity,
+	useMarkerOpacityAtom,
+} from '../../store/atoms/markerOpacityAtom';
+import {
+	clampMainOpacity,
+	useMainOpacityAtom,
+} from '../../store/atoms/mainOpacityAtom';
 import { renderPdfPage } from '../../helpers/renderPdfPage';
 import { computeMarkerPreviewOffsetPts } from '../../helpers/markerPreviewPosition';
 import { cssRectToPdfCutRect } from '../../helpers/cssRectToPdfCutRect';
 import { pdfCutRectToCssBox } from '../../helpers/pdfCutRectToCssBox';
+import { destinationMainPage } from '../../helpers/a4Destination';
+import {
+	addQuarterTurn,
+	rotatedPageSize,
+	type QuarterTurn,
+} from '../../helpers/quarterTurn';
 import { useElementWidth } from '../../hooks/useElementWidth';
 
 type Layer = {
@@ -35,24 +71,112 @@ const GUIDE_SX = {
 	boxSizing: 'border-box' as const,
 };
 
+const ControlGroup = ({
+	label,
+	tone,
+	children,
+}: {
+	label: string;
+	tone?: { accent: string; soft: string };
+	children: ReactNode;
+}) => (
+	<Stack
+		direction="row"
+		spacing={0.25}
+		alignItems="center"
+		sx={{
+			px: 0.75,
+			py: 0.25,
+			borderRadius: 1,
+			border: '1px solid',
+			borderColor: 'divider',
+			bgcolor: tone?.soft ?? 'background.default',
+			minHeight: 36,
+		}}
+	>
+		<Typography
+			variant="caption"
+			sx={{
+				fontWeight: 700,
+				color: tone?.accent ?? 'text.secondary',
+				px: 0.5,
+				whiteSpace: 'nowrap',
+			}}
+		>
+			{label}
+		</Typography>
+		{children}
+	</Stack>
+);
+
+const rotatedLayerStyle = (
+	layer: Layer,
+	turn: QuarterTurn,
+	scale: number,
+	left: number,
+	top: number,
+	opacity: number
+) => {
+	const rotated = rotatedPageSize(
+		{ width: layer.widthPts, height: layer.heightPts },
+		turn
+	);
+	const wrapW = rotated.width * scale;
+	const wrapH = rotated.height * scale;
+	const imgW = layer.widthPts * scale;
+	const imgH = layer.heightPts * scale;
+	return {
+		wrap: {
+			position: 'absolute' as const,
+			left,
+			top,
+			width: wrapW,
+			height: wrapH,
+			pointerEvents: 'none' as const,
+			opacity,
+		},
+		img: {
+			position: 'absolute' as const,
+			left: (wrapW - imgW) / 2,
+			top: (wrapH - imgH) / 2,
+			width: imgW,
+			height: imgH,
+			transform: `rotate(${-turn}deg)`,
+			transformOrigin: 'center center',
+			userSelect: 'none' as const,
+			pointerEvents: 'none' as const,
+		},
+	};
+};
+
 const OverlayPreview = () => {
 	const [mainPdf] = useMainPDFAtom();
 	const [markerPdf] = useMarkerPDFAtom();
 	const [delta, setDelta] = useOffsetAtom();
 	const [enableCut] = useEnableCutAtom();
 	const [cutRegions, setCutRegions] = useCutRegionsAtom();
+	const [mainRotation, setMainRotation] = useMainRotationAtom();
+	const [markerRotation, setMarkerRotation] = useMarkerRotationAtom();
+	const [zoom, setZoom] = usePreviewZoomAtom();
+	const [markerOpacity, setMarkerOpacity] = useMarkerOpacityAtom();
+	const [mainOpacity, setMainOpacity] = useMainOpacityAtom();
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [mainLayer, setMainLayer] = useState<Layer | null>(null);
 	const [markerLayer, setMarkerLayer] = useState<Layer | null>(null);
-	const viewportWidth = useElementWidth(
-		viewportRef,
-		Boolean(mainLayer && markerLayer)
-	);
+	const previewReady = Boolean(mainLayer && markerLayer);
+	const viewportWidth = useElementWidth(viewportRef, previewReady);
 	const [status, setStatus] = useState<string>('Upload main and marker PDFs');
 	const [error, setError] = useState<string | null>(null);
 	const [draft, setDraft] = useState<DraftCss | null>(null);
+	const [panning, setPanning] = useState(false);
 	const dragOrigin = useRef<{ x: number; y: number } | null>(null);
+	const panOrigin = useRef<{
+		x: number;
+		y: number;
+		scrollLeft: number;
+		scrollTop: number;
+	} | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -106,11 +230,32 @@ const OverlayPreview = () => {
 		};
 	}, [mainPdf?.file, markerPdf?.file]);
 
-	const displayScale = useMemo(() => {
-		if (!mainLayer) return 1;
+	const dest = useMemo(() => {
+		if (!mainLayer) return null;
+		return destinationMainPage(
+			{ width: mainLayer.widthPts, height: mainLayer.heightPts },
+			mainRotation
+		);
+	}, [mainLayer, mainRotation]);
+
+	const fitScale = useMemo(() => {
+		if (!dest) return 1;
 		const available = Math.max(120, Math.min(MAX_PREVIEW_WIDTH, viewportWidth));
-		return Math.min(1, available / mainLayer.widthPts);
-	}, [mainLayer, viewportWidth]);
+		return Math.min(1, available / dest.widthPts);
+	}, [dest, viewportWidth]);
+
+	const displayScale = fitScale * zoom;
+
+	const rotateMain = (deltaTurn: 90 | -90) => {
+		if (!previewReady) return;
+		setMainRotation((prev) => addQuarterTurn(prev, deltaTurn));
+		setCutRegions([]);
+	};
+
+	const rotateMarker = (deltaTurn: 90 | -90) => {
+		if (!previewReady) return;
+		setMarkerRotation((prev) => addQuarterTurn(prev, deltaTurn));
+	};
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (!mainLayer || !markerLayer) return;
@@ -146,9 +291,48 @@ const OverlayPreview = () => {
 		};
 	};
 
+	const startPan = (event: React.PointerEvent<HTMLDivElement>) => {
+		const viewport = viewportRef.current;
+		if (!viewport || enableCut) return;
+		panOrigin.current = {
+			x: event.clientX,
+			y: event.clientY,
+			scrollLeft: viewport.scrollLeft,
+			scrollTop: viewport.scrollTop,
+		};
+		setPanning(true);
+		event.currentTarget.setPointerCapture(event.pointerId);
+		event.preventDefault();
+	};
+
+	const movePan = (event: React.PointerEvent<HTMLDivElement>) => {
+		const viewport = viewportRef.current;
+		const origin = panOrigin.current;
+		if (!viewport || !origin) return false;
+		viewport.scrollLeft = origin.scrollLeft - (event.clientX - origin.x);
+		viewport.scrollTop = origin.scrollTop - (event.clientY - origin.y);
+		return true;
+	};
+
+	const endPan = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (!panOrigin.current) return false;
+		panOrigin.current = null;
+		setPanning(false);
+		try {
+			event.currentTarget.releasePointerCapture(event.pointerId);
+		} catch {
+			/* already released */
+		}
+		return true;
+	};
+
 	const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
 		containerRef.current?.focus();
-		if (!enableCut || !mainLayer || !markerLayer) return;
+		if (!mainLayer || !markerLayer) return;
+		if (!enableCut) {
+			startPan(event);
+			return;
+		}
 		event.preventDefault();
 		const pt = stagePoint(event.clientX, event.clientY);
 		dragOrigin.current = pt;
@@ -157,6 +341,7 @@ const OverlayPreview = () => {
 	};
 
 	const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (movePan(event)) return;
 		if (!enableCut || !dragOrigin.current) return;
 		const pt = stagePoint(event.clientX, event.clientY);
 		const ox = dragOrigin.current.x;
@@ -170,7 +355,8 @@ const OverlayPreview = () => {
 	};
 
 	const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-		if (!enableCut || !dragOrigin.current || !mainLayer) {
+		if (endPan(event)) return;
+		if (!enableCut || !dragOrigin.current || !dest) {
 			dragOrigin.current = null;
 			setDraft(null);
 			return;
@@ -190,8 +376,8 @@ const OverlayPreview = () => {
 		const cut = cssRectToPdfCutRect(
 			css,
 			displayScale,
-			mainLayer.widthPts,
-			mainLayer.heightPts,
+			dest.widthPts,
+			dest.heightPts,
 			crypto.randomUUID()
 		);
 		if (cut) {
@@ -205,7 +391,138 @@ const OverlayPreview = () => {
 		}
 	};
 
-	if (!mainLayer || !markerLayer) {
+	const handlePointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (endPan(event)) return;
+		dragOrigin.current = null;
+		setDraft(null);
+	};
+
+	const controlsDisabled = !previewReady;
+
+	const toolbar = (
+		<Stack
+			direction="row"
+			spacing={1}
+			alignItems="center"
+			flexWrap="wrap"
+			useFlexGap
+			sx={{ mb: 1, flexShrink: 0 }}
+		>
+			<ControlGroup label={`Main ${mainRotation}°`} tone={accents.main}>
+				<Tooltip title="Rotate main 90° counter-clockwise">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled}
+							onClick={() => rotateMain(90)}
+							aria-label="Rotate main counter-clockwise"
+						>
+							<RotateLeftIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+				<Tooltip title="Rotate main 90° clockwise">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled}
+							onClick={() => rotateMain(-90)}
+							aria-label="Rotate main clockwise"
+						>
+							<RotateRightIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+				<Tooltip title="Main opacity">
+					<Slider
+						size="small"
+						min={0}
+						max={1}
+						step={0.05}
+						value={mainOpacity}
+						disabled={controlsDisabled}
+						onChange={(_, value) =>
+							setMainOpacity(clampMainOpacity(Array.isArray(value) ? value[0] : value))
+						}
+						aria-label="Main opacity"
+						sx={{ width: 88, mx: 1 }}
+					/>
+				</Tooltip>
+			</ControlGroup>
+			<ControlGroup label={`Marker ${markerRotation}°`} tone={accents.marker}>
+				<Tooltip title="Rotate marker 90° counter-clockwise">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled}
+							onClick={() => rotateMarker(90)}
+							aria-label="Rotate marker counter-clockwise"
+						>
+							<RotateLeftIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+				<Tooltip title="Rotate marker 90° clockwise">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled}
+							onClick={() => rotateMarker(-90)}
+							aria-label="Rotate marker clockwise"
+						>
+							<RotateRightIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+				<Tooltip title="Marker opacity">
+					<Slider
+						size="small"
+						min={0}
+						max={1}
+						step={0.05}
+						value={markerOpacity}
+						disabled={controlsDisabled}
+						onChange={(_, value) =>
+							setMarkerOpacity(clampMarkerOpacity(Array.isArray(value) ? value[0] : value))
+						}
+						aria-label="Marker opacity"
+						sx={{ width: 88, mx: 1 }}
+					/>
+				</Tooltip>
+			</ControlGroup>
+			<ControlGroup label="Zoom">
+				<Tooltip title="Zoom out">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled || zoom <= PREVIEW_ZOOM_MIN}
+							onClick={() => setZoom((prev) => clampPreviewZoom(prev - PREVIEW_ZOOM_STEP))}
+							aria-label="Zoom out"
+						>
+							<ZoomOutIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+				<Typography variant="caption" sx={{ minWidth: 36, textAlign: 'center' }}>
+					{Math.round(zoom * 100)}%
+				</Typography>
+				<Tooltip title="Zoom in">
+					<span>
+						<IconButton
+							size="small"
+							disabled={controlsDisabled || zoom >= PREVIEW_ZOOM_MAX}
+							onClick={() => setZoom((prev) => clampPreviewZoom(prev + PREVIEW_ZOOM_STEP))}
+							aria-label="Zoom in"
+						>
+							<ZoomInIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+			</ControlGroup>
+		</Stack>
+	);
+
+	if (!mainLayer || !markerLayer || !dest) {
 		return (
 			<Box
 				sx={{
@@ -213,30 +530,57 @@ const OverlayPreview = () => {
 					minHeight: 220,
 					height: '100%',
 					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					border: '1px dashed',
-					borderColor: 'divider',
-					borderRadius: 1,
-					bgcolor: 'background.default',
-					p: 3,
+					flexDirection: 'column',
 				}}
 			>
-				<Typography color={error ? 'error' : 'text.secondary'}>
-					{error ?? status}
-				</Typography>
+				{toolbar}
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						border: '1px dashed',
+						borderColor: 'divider',
+						borderRadius: 1,
+						bgcolor: 'background.default',
+						p: 3,
+					}}
+				>
+					<Typography color={error ? 'error' : 'text.secondary'}>
+						{error ?? status}
+					</Typography>
+				</Box>
 			</Box>
 		);
 	}
 
-	const stageWidth = mainLayer.widthPts * displayScale;
-	const stageHeight = mainLayer.heightPts * displayScale;
-	const markerWidth = markerLayer.widthPts * displayScale;
-	const markerHeight = markerLayer.heightPts * displayScale;
+	const stageWidth = dest.widthPts * displayScale;
+	const stageHeight = dest.heightPts * displayScale;
+	const rotatedMain = rotatedPageSize(
+		{ width: mainLayer.widthPts, height: mainLayer.heightPts },
+		mainRotation
+	);
+	const mainLeft = ((dest.widthPts - rotatedMain.width) / 2) * displayScale;
+	const mainTop = ((dest.heightPts - rotatedMain.height) / 2) * displayScale;
+	const mainDraw = rotatedLayerStyle(
+		mainLayer,
+		mainRotation,
+		displayScale,
+		mainLeft,
+		mainTop,
+		mainOpacity
+	);
 
 	const offsetPts = computeMarkerPreviewOffsetPts(delta);
-	const markerLeft = offsetPts.left * displayScale;
-	const markerTop = offsetPts.top * displayScale;
+	const markerDraw = rotatedLayerStyle(
+		markerLayer,
+		markerRotation,
+		displayScale,
+		offsetPts.left * displayScale,
+		offsetPts.top * displayScale,
+		markerOpacity
+	);
 
 	const showGuides = enableCut;
 
@@ -251,6 +595,13 @@ const OverlayPreview = () => {
 				flexDirection: 'column',
 			}}
 		>
+			{toolbar}
+			{dest.cropOverflow && (
+				<Alert severity="warning" sx={{ mb: 1, flexShrink: 0 }}>
+					Main content is larger than A4 after rotation. Overflow will be cropped
+					equally from opposite edges. Generate is still available.
+				</Alert>
+			)}
 			<Typography variant="body2" sx={{ mb: 1, flexShrink: 0 }}>
 				Δ ({delta.x}, {delta.y}) pt
 				{enableCut && cutRegions.length > 0
@@ -259,6 +610,14 @@ const OverlayPreview = () => {
 			</Typography>
 			<Box
 				ref={viewportRef}
+				onPointerDown={(event) => {
+					if (enableCut) return;
+					if (event.target !== event.currentTarget) return;
+					startPan(event);
+				}}
+				onPointerMove={handlePointerMove}
+				onPointerUp={handlePointerUp}
+				onPointerCancel={handlePointerCancel}
 				sx={{
 					flex: 1,
 					minHeight: { xs: 220, md: 0 },
@@ -268,6 +627,8 @@ const OverlayPreview = () => {
 					justifyContent: 'center',
 					overflow: 'auto',
 					WebkitOverflowScrolling: 'touch',
+					cursor: enableCut ? 'default' : panning ? 'grabbing' : 'grab',
+					touchAction: enableCut ? 'auto' : 'none',
 				}}
 			>
 				<Box
@@ -278,15 +639,12 @@ const OverlayPreview = () => {
 					onPointerDown={handlePointerDown}
 					onPointerMove={handlePointerMove}
 					onPointerUp={handlePointerUp}
-					onPointerCancel={() => {
-						dragOrigin.current = null;
-						setDraft(null);
-					}}
+					onPointerCancel={handlePointerCancel}
 					role="application"
 					aria-label={
 						enableCut
 							? 'Interactive overlay preview. Drag to draw cut rectangles. Use arrow keys to move the marker.'
-							: 'Interactive overlay preview. Use arrow keys to move the marker.'
+							: 'Interactive overlay preview. Click and hold to pan. Use arrow keys to move the marker.'
 					}
 					sx={{
 						position: 'relative',
@@ -303,46 +661,33 @@ const OverlayPreview = () => {
 						'&:focus': {
 							boxShadow: '0 0 0 2px #1b3a4b, 0 10px 30px rgba(28, 25, 22, 0.08)',
 						},
-						cursor: enableCut ? 'crosshair' : 'pointer',
-						touchAction: enableCut ? 'none' : 'auto',
+						cursor: enableCut ? 'crosshair' : panning ? 'grabbing' : 'grab',
+						touchAction: 'none',
 						userSelect: 'none',
 					}}
 				>
-					<img
-						src={mainLayer.src}
-						alt="Main PDF page 1"
-						draggable={false}
-						style={{
-							position: 'absolute',
-							left: 0,
-							top: 0,
-							width: stageWidth,
-							height: stageHeight,
-							userSelect: 'none',
-							pointerEvents: 'none',
-						}}
-					/>
-					<img
-						src={markerLayer.src}
-						alt="Marker PDF page 1"
-						draggable={false}
-						style={{
-							position: 'absolute',
-							left: markerLeft,
-							top: markerTop,
-							width: markerWidth,
-							height: markerHeight,
-							userSelect: 'none',
-							pointerEvents: 'none',
-							opacity: 0.85,
-						}}
-					/>
+					<Box sx={mainDraw.wrap}>
+						<img
+							src={mainLayer.src}
+							alt="Main PDF page 1"
+							draggable={false}
+							style={mainDraw.img}
+						/>
+					</Box>
+					<Box sx={markerDraw.wrap}>
+						<img
+							src={markerLayer.src}
+							alt="Marker PDF page 1"
+							draggable={false}
+							style={markerDraw.img}
+						/>
+					</Box>
 					{showGuides &&
 						cutRegions.map((region) => {
 							const box = pdfCutRectToCssBox(
 								region,
 								displayScale,
-								mainLayer.heightPts
+								dest.heightPts
 							);
 							return (
 								<Box

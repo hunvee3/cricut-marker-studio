@@ -1,0 +1,12 @@
+---
+description: Git branching model for Cricut Marker Studio
+alwaysApply: true
+---
+
+# Branching model
+
+- `main` is the release branch. A merge into `main` deploys GitHub Pages.
+- `develop` is the release-candidate branch.
+- Start every feature from `develop` on `feature/<name>`. Merge the feature into `develop` first. Merge `develop` into `main` only to release.
+- Hotfixes are the exception: start `hotfix/<name>` from `main`, merge into `main` to deploy, then merge `main` back into `develop`.
+- Do not commit feature work directly on `main` or `develop`.

@@ -3,7 +3,8 @@ import mainPDFAtom from '../store/atoms/mainPDFAtom';
 import markerPDFAtom from '../store/atoms/markerPDFAtom';
 import bookletSourcePdfAtom from '../store/atoms/bookletSourcePdfAtom';
 import offsetAtom, { type AlignmentDelta } from '../store/atoms/offsetAtom';
-import rotationAtom from '../store/atoms/rotationAtom';
+import mainRotationAtom from '../store/atoms/mainRotationAtom';
+import markerRotationAtom from '../store/atoms/markerRotationAtom';
 import enableCutAtom from '../store/atoms/enableCutAtom';
 import cutRegionsAtom, { type CutRectangle } from '../store/atoms/cutRegionsAtom';
 import printerTransformAtom, {
@@ -26,50 +27,68 @@ import {
 } from '../store/atoms/projectAtoms';
 import { readLocalPdf } from './localFsApi';
 import { loadBookletSourceMeta } from './loadBookletSourceMeta';
+import { resetPreviewAids, resetPreviewSession } from './resetPreviewSession';
+import { unzip, zipStore } from './projectZip';
+import { arrayBufferBytes } from './arrayBufferBytes';
+import { isQuarterTurn, type QuarterTurn } from './quarterTurn';
 
 type Store = ReturnType<typeof createStore>;
 
 export const PROJECT_FORMAT = 'cricut-marker-studio-project';
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION_V1 = 1;
 export const PROJECT_EXTENSION = '.cmsproj';
 
-export type ProjectFile = {
+export type ProjectSettings = {
+	offset: AlignmentDelta;
+	mainRotation: QuarterTurn;
+	markerRotation: QuarterTurn;
+	enableCut: boolean;
+	cutRegions: CutRectangle[];
+	printerCompensation: PrinterCompensationSettings;
+	bookletGapMm: number;
+	bookletContentHeightMm: number;
+};
+
+export type ProjectFileV1 = {
 	format: typeof PROJECT_FORMAT;
-	version: number;
+	version: 1;
 	name: string;
 	savedAt: string;
 	activeTab: WorkspaceTab;
-	/** Absolute paths only; PDF content is never stored. */
 	documents: DocumentPaths;
-	settings: {
-		/** Marker overlay position relative to the main PDF (PDF points). */
-		offset: AlignmentDelta;
-		rotation: number;
-		enableCut: boolean;
-		cutRegions: CutRectangle[];
-		printerCompensation: PrinterCompensationSettings;
-		bookletGapMm: number;
-		bookletContentHeightMm: number;
-	};
+	settings: ProjectSettings & { rotation: number };
 };
 
-export const buildProjectFile = (store: Store): ProjectFile => ({
-	format: PROJECT_FORMAT,
-	version: PROJECT_VERSION,
-	name: store.get(projectMetaAtom).name.trim() || DEFAULT_PROJECT_NAME,
-	savedAt: new Date().toISOString(),
-	activeTab: store.get(activeTabAtom),
-	documents: { ...store.get(documentPathsAtom) },
-	settings: {
-		offset: { ...store.get(offsetAtom) },
-		rotation: store.get(rotationAtom),
-		enableCut: store.get(enableCutAtom),
-		cutRegions: store.get(cutRegionsAtom).map((r) => ({ ...r })),
-		printerCompensation: structuredClone(store.get(printerTransformAtom)),
-		bookletGapMm: store.get(bookletGapMmAtom),
-		bookletContentHeightMm: store.get(bookletContentHeightMmAtom),
-	},
-});
+export type ProjectDocumentRef = { fileName: string } | null;
+
+export type ProjectFileV2 = {
+	format: typeof PROJECT_FORMAT;
+	version: 2;
+	name: string;
+	savedAt: string;
+	activeTab: WorkspaceTab;
+	documents: {
+		main: ProjectDocumentRef;
+		marker: ProjectDocumentRef;
+		booklet: ProjectDocumentRef;
+	};
+	settings: ProjectSettings;
+};
+
+export type OpenedProject = {
+	kind: 'v1' | 'v2';
+	name: string;
+	savedAt: string;
+	activeTab: WorkspaceTab;
+	settings: ProjectSettings;
+	v1Documents?: DocumentPaths;
+	files: {
+		main?: File;
+		marker?: File;
+		booklet?: File;
+	};
+};
 
 const num = (v: unknown, fallback: number): number =>
 	typeof v === 'number' && Number.isFinite(v) ? v : fallback;
@@ -86,7 +105,120 @@ const parseTransform = (v: unknown): PageTransform => {
 	};
 };
 
-export const parseProjectFile = (text: string): ProjectFile => {
+const parseCutRegions = (regions: unknown): CutRectangle[] => {
+	const list = Array.isArray(regions) ? regions : [];
+	return list.flatMap((r, i): CutRectangle[] => {
+		const c = r as Record<string, unknown>;
+		if (!c || typeof c !== 'object') return [];
+		return [
+			{
+				id: str(c.id) ?? `cut-${i}`,
+				x: num(c.x, 0),
+				y: num(c.y, 0),
+				width: num(c.width, 0),
+				height: num(c.height, 0),
+			},
+		];
+	});
+};
+
+const parseSettings = (
+	s: Record<string, unknown>,
+	legacyRotation: boolean
+): ProjectSettings => {
+	const off = (s.offset ?? {}) as Record<string, unknown>;
+	const pc = (s.printerCompensation ?? {}) as Record<string, unknown>;
+	const legacy = num(s.rotation, 0);
+	const markerFromLegacy: QuarterTurn = isQuarterTurn(legacy) ? legacy : 0;
+	return {
+		offset: { x: num(off.x, 0), y: num(off.y, 0) },
+		mainRotation: isQuarterTurn(num(s.mainRotation, 0))
+			? (num(s.mainRotation, 0) as QuarterTurn)
+			: 0,
+		markerRotation: legacyRotation
+			? markerFromLegacy
+			: isQuarterTurn(num(s.markerRotation, 0))
+				? (num(s.markerRotation, 0) as QuarterTurn)
+				: 0,
+		enableCut: s.enableCut === true,
+		cutRegions: parseCutRegions(s.cutRegions),
+		printerCompensation: {
+			odd: parseTransform(pc.odd),
+			even: parseTransform(pc.even),
+		},
+		bookletGapMm: num(s.bookletGapMm, DEFAULT_BOOKLET_GAP_MM),
+		bookletContentHeightMm: num(
+			s.bookletContentHeightMm,
+			DEFAULT_BOOKLET_CONTENT_HEIGHT_MM
+		),
+	};
+};
+
+const fileFromBytes = (bytes: Uint8Array, fileName: string): File =>
+	new File([arrayBufferBytes(bytes)], fileName, { type: 'application/pdf' });
+
+const bytesFromFile = async (file: File): Promise<Uint8Array> =>
+	new Uint8Array(await file.arrayBuffer());
+
+export const buildProjectV2 = (store: Store): ProjectFileV2 => {
+	const main = store.get(mainPDFAtom);
+	const marker = store.get(markerPDFAtom);
+	const booklet = store.get(bookletSourcePdfAtom);
+	return {
+		format: PROJECT_FORMAT,
+		version: 2,
+		name: store.get(projectMetaAtom).name.trim() || DEFAULT_PROJECT_NAME,
+		savedAt: new Date().toISOString(),
+		activeTab: store.get(activeTabAtom),
+		documents: {
+			main: main ? { fileName: main.file.name } : null,
+			marker: marker ? { fileName: marker.file.name } : null,
+			booklet: booklet ? { fileName: booklet.file.name } : null,
+		},
+		settings: {
+			offset: { ...store.get(offsetAtom) },
+			mainRotation: store.get(mainRotationAtom),
+			markerRotation: store.get(markerRotationAtom),
+			enableCut: store.get(enableCutAtom),
+			cutRegions: store.get(cutRegionsAtom).map((r) => ({ ...r })),
+			printerCompensation: structuredClone(store.get(printerTransformAtom)),
+			bookletGapMm: store.get(bookletGapMmAtom),
+			bookletContentHeightMm: store.get(bookletContentHeightMmAtom),
+		},
+	};
+};
+
+/** Build a self-contained v2 ZIP. Settings-only when no PDFs are loaded. */
+export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
+	const project = buildProjectV2(store);
+	const entries = [
+		{
+			name: 'project.json',
+			data: new TextEncoder().encode(JSON.stringify(project, null, 2)),
+		},
+	];
+	const main = store.get(mainPDFAtom);
+	const marker = store.get(markerPDFAtom);
+	const booklet = store.get(bookletSourcePdfAtom);
+	if (main) {
+		entries.push({ name: 'main.pdf', data: arrayBufferBytes(await bytesFromFile(main.file)) });
+	}
+	if (marker) {
+		entries.push({
+			name: 'marker.pdf',
+			data: arrayBufferBytes(await bytesFromFile(marker.file)),
+		});
+	}
+	if (booklet) {
+		entries.push({
+			name: 'booklet.pdf',
+			data: arrayBufferBytes(await bytesFromFile(booklet.file)),
+		});
+	}
+	return zipStore(entries);
+};
+
+const parseJsonObject = (text: string): Record<string, unknown> => {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
@@ -97,55 +229,111 @@ export const parseProjectFile = (text: string): ProjectFile => {
 	if (!o || o.format !== PROJECT_FORMAT) {
 		throw new Error('Not a Cricut Marker Studio project file.');
 	}
+	return o;
+};
+
+const parseV1 = (text: string): OpenedProject => {
+	const o = parseJsonObject(text);
 	if (typeof o.version === 'number' && o.version > PROJECT_VERSION) {
 		throw new Error('This project was saved by a newer version of the app.');
 	}
 	const docs = (o.documents ?? {}) as Record<string, unknown>;
 	const s = (o.settings ?? {}) as Record<string, unknown>;
-	const off = (s.offset ?? {}) as Record<string, unknown>;
-	const pc = (s.printerCompensation ?? {}) as Record<string, unknown>;
-	const regions = Array.isArray(s.cutRegions) ? s.cutRegions : [];
-
 	return {
-		format: PROJECT_FORMAT,
-		version: PROJECT_VERSION,
+		kind: 'v1',
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
 		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
-		documents: {
+		v1Documents: {
 			main: str(docs.main),
 			marker: str(docs.marker),
 			booklet: str(docs.booklet),
 		},
-		settings: {
-			offset: { x: num(off.x, 0), y: num(off.y, 0) },
-			rotation: num(s.rotation, 0),
-			enableCut: s.enableCut === true,
-			cutRegions: regions.flatMap((r, i): CutRectangle[] => {
-				const c = r as Record<string, unknown>;
-				if (!c || typeof c !== 'object') return [];
-				return [
-					{
-						id: str(c.id) ?? `cut-${i}`,
-						x: num(c.x, 0),
-						y: num(c.y, 0),
-						width: num(c.width, 0),
-						height: num(c.height, 0),
-					},
-				];
-			}),
-			printerCompensation: {
-				odd: parseTransform(pc.odd),
-				even: parseTransform(pc.even),
-			},
-			bookletGapMm: num(s.bookletGapMm, DEFAULT_BOOKLET_GAP_MM),
-			bookletContentHeightMm: num(
-				s.bookletContentHeightMm,
-				DEFAULT_BOOKLET_CONTENT_HEIGHT_MM
-			),
+		settings: parseSettings(s, true),
+		files: {},
+	};
+};
+
+const parseV2Manifest = (text: string): ProjectFileV2 => {
+	const o = parseJsonObject(text);
+	if (typeof o.version === 'number' && o.version > PROJECT_VERSION) {
+		throw new Error('This project was saved by a newer version of the app.');
+	}
+	const docs = (o.documents ?? {}) as Record<string, unknown>;
+	const s = (o.settings ?? {}) as Record<string, unknown>;
+	const docRef = (v: unknown): ProjectDocumentRef => {
+		if (!v || typeof v !== 'object') return null;
+		const fileName = str((v as Record<string, unknown>).fileName);
+		return fileName ? { fileName } : null;
+	};
+	return {
+		format: PROJECT_FORMAT,
+		version: 2,
+		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
+		savedAt: str(o.savedAt) ?? '',
+		activeTab: o.activeTab === 'booklet' ? 'booklet' : 'markers',
+		documents: {
+			main: docRef(docs.main),
+			marker: docRef(docs.marker),
+			booklet: docRef(docs.booklet),
+		},
+		settings: parseSettings(s, false),
+	};
+};
+
+const looksLikeJson = (bytes: Uint8Array): boolean => {
+	for (let i = 0; i < bytes.length; i++) {
+		const c = bytes[i];
+		if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d) continue;
+		return c === 0x7b;
+	}
+	return false;
+};
+
+const looksLikeZip = (bytes: Uint8Array): boolean =>
+	bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+
+/** Detect v1 JSON (`{`) vs v2 ZIP (`PK`) and parse without mutating the workspace. */
+export const parseProjectBytes = async (bytes: Uint8Array): Promise<OpenedProject> => {
+	if (looksLikeJson(bytes)) {
+		return parseV1(new TextDecoder().decode(bytes));
+	}
+	if (!looksLikeZip(bytes)) {
+		throw new Error('Not a Cricut Marker Studio project file.');
+	}
+
+	const entries = await unzip(bytes);
+	const manifestBytes = entries.get('project.json');
+	if (!manifestBytes) {
+		throw new Error('Project file is missing project.json.');
+	}
+	const manifest = parseV2Manifest(new TextDecoder().decode(manifestBytes));
+
+	const loadPdfEntry = (entryName: string, ref: ProjectDocumentRef): File | undefined => {
+		if (!ref) return undefined;
+		const data = entries.get(entryName);
+		if (!data || data.length === 0) {
+			throw new Error(`Project file is missing ${entryName}.`);
+		}
+		return fileFromBytes(data, ref.fileName);
+	};
+
+	return {
+		kind: 'v2',
+		name: manifest.name,
+		savedAt: manifest.savedAt,
+		activeTab: manifest.activeTab,
+		settings: manifest.settings,
+		files: {
+			main: loadPdfEntry('main.pdf', manifest.documents.main),
+			marker: loadPdfEntry('marker.pdf', manifest.documents.marker),
+			booklet: loadPdfEntry('booklet.pdf', manifest.documents.booklet),
 		},
 	};
 };
+
+/** Legacy text parser kept for callers that still have JSON text. */
+export const parseProjectFile = (text: string): OpenedProject => parseV1(text);
 
 const revokeExisting = (store: Store) => {
 	const main = store.get(mainPDFAtom);
@@ -165,7 +353,6 @@ export const resetWorkspace = (store: Store) => {
 	store.set(outputPDFAtom, undefined);
 	store.set(documentPathsAtom, { main: null, marker: null, booklet: null });
 	store.set(offsetAtom, { x: 0, y: 0 });
-	store.set(rotationAtom, 0);
 	store.set(enableCutAtom, false);
 	store.set(cutRegionsAtom, []);
 	store.set(printerTransformAtom, defaultPrinterCompensation());
@@ -173,52 +360,85 @@ export const resetWorkspace = (store: Store) => {
 	store.set(bookletContentHeightMmAtom, DEFAULT_BOOKLET_CONTENT_HEIGHT_MM);
 	store.set(activeTabAtom, 'markers');
 	store.set(projectMetaAtom, { name: DEFAULT_PROJECT_NAME, path: null });
+	resetPreviewSession(store);
 };
 
 export type ApplyResult = { missing: { role: string; path: string; reason: string }[] };
 
+const assertPdfReadable = async (file: File, role: string) => {
+	try {
+		await loadBookletSourceMeta(file);
+	} catch (err) {
+		throw new Error(
+			err instanceof Error
+				? `${role} inside the project is not a valid PDF: ${err.message}`
+				: `${role} inside the project is not a valid PDF.`
+		);
+	}
+};
+
 /**
- * Restore a project: reload PDFs from their stored paths first (loading a PDF
- * normally resets alignment/cuts), then reapply every stored option.
+ * Restore a project. PDFs and settings are loaded first so a failed open
+ * leaves the current workspace unchanged.
  */
 export const applyProject = async (
 	store: Store,
-	project: ProjectFile,
+	opened: OpenedProject,
 	projectPath: string | null
 ): Promise<ApplyResult> => {
 	const missing: ApplyResult['missing'] = [];
-	const { documents, settings } = project;
 
-	const load = async (role: string, p: string | null) => {
-		if (!p) return null;
-		try {
-			return await readLocalPdf(p);
-		} catch (err) {
-			missing.push({
-				role,
-				path: p,
-				reason: err instanceof Error ? err.message : 'unreadable',
-			});
-			return null;
-		}
+	let mainFile = opened.files.main ?? null;
+	let markerFile = opened.files.marker ?? null;
+	let bookletFile = opened.files.booklet ?? null;
+	const documents: DocumentPaths = opened.v1Documents ?? {
+		main: null,
+		marker: null,
+		booklet: null,
 	};
 
-	const [mainFile, markerFile, bookletFile] = await Promise.all([
-		load('Main PDF', documents.main),
-		load('Marker PDF', documents.marker),
-		load('Booklet PDF', documents.booklet),
-	]);
+	if (opened.kind === 'v1') {
+		const load = async (role: string, p: string | null) => {
+			if (!p) return null;
+			try {
+				return await readLocalPdf(p);
+			} catch (err) {
+				missing.push({
+					role,
+					path: p,
+					reason: err instanceof Error ? err.message : 'unreadable',
+				});
+				return null;
+			}
+		};
+		[mainFile, markerFile, bookletFile] = await Promise.all([
+			load('Main PDF', documents.main),
+			load('Marker PDF', documents.marker),
+			load('Booklet PDF', documents.booklet),
+		]);
+	}
+
+	if (opened.kind === 'v2') {
+		if (mainFile) await assertPdfReadable(mainFile, 'Main PDF');
+		if (markerFile) await assertPdfReadable(markerFile, 'Marker PDF');
+	}
 
 	let bookletMeta: Awaited<ReturnType<typeof loadBookletSourceMeta>> | null = null;
 	if (bookletFile) {
 		try {
 			bookletMeta = await loadBookletSourceMeta(bookletFile);
 		} catch (err) {
+			if (opened.kind === 'v2') {
+				throw new Error(
+					err instanceof Error ? err.message : 'Booklet PDF inside the project is invalid.'
+				);
+			}
 			missing.push({
 				role: 'Booklet PDF',
 				path: documents.booklet ?? '',
 				reason: err instanceof Error ? err.message : 'invalid PDF',
 			});
+			bookletFile = null;
 		}
 	}
 
@@ -240,15 +460,17 @@ export const applyProject = async (
 	store.set(outputPDFAtom, undefined);
 	store.set(documentPathsAtom, { ...documents });
 
-	store.set(offsetAtom, { ...settings.offset });
-	store.set(rotationAtom, settings.rotation);
-	store.set(enableCutAtom, settings.enableCut);
-	store.set(cutRegionsAtom, settings.cutRegions.map((r) => ({ ...r })));
-	store.set(printerTransformAtom, structuredClone(settings.printerCompensation));
-	store.set(bookletGapMmAtom, settings.bookletGapMm);
-	store.set(bookletContentHeightMmAtom, settings.bookletContentHeightMm);
-	store.set(activeTabAtom, project.activeTab);
-	store.set(projectMetaAtom, { name: project.name, path: projectPath });
+	store.set(offsetAtom, { ...opened.settings.offset });
+	store.set(mainRotationAtom, opened.settings.mainRotation);
+	store.set(markerRotationAtom, opened.settings.markerRotation);
+	store.set(enableCutAtom, opened.settings.enableCut);
+	store.set(cutRegionsAtom, opened.settings.cutRegions.map((r) => ({ ...r })));
+	store.set(printerTransformAtom, structuredClone(opened.settings.printerCompensation));
+	store.set(bookletGapMmAtom, opened.settings.bookletGapMm);
+	store.set(bookletContentHeightMmAtom, opened.settings.bookletContentHeightMm);
+	store.set(activeTabAtom, opened.activeTab);
+	store.set(projectMetaAtom, { name: opened.name, path: projectPath });
+	resetPreviewAids(store);
 
 	return { missing };
 };

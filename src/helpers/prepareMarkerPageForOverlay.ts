@@ -1,5 +1,7 @@
 import type { PDFDocument, PDFEmbeddedPage, PDFPage } from 'pdf-lib';
 import { computeTopLeftCropBox } from './computeTopLeftCropBox';
+import { rotatePdfPage } from './rotatePdfPage';
+import type { QuarterTurn } from './quarterTurn';
 
 export type PreparedMarkerDraw = {
 	embeddedPage: PDFEmbeddedPage;
@@ -9,30 +11,34 @@ export type PreparedMarkerDraw = {
 	height: number;
 };
 
+export type DestPageSize = {
+	width: number;
+	height: number;
+};
+
 /**
- * Prepares a marker page for overlay onto a main page.
- * Crops to a top-left main-sized region when the marker is oversized; otherwise embeds the full page.
+ * Prepares a marker page for overlay onto a destination main page.
+ * Rotates the marker about center first, then crops to a top-left
+ * destination-sized region when the rotated marker is oversized.
  */
 export const prepareMarkerPageForOverlay = async (
-	mainPdfDoc: PDFDocument,
+	destPdfDoc: PDFDocument,
 	markerPage: PDFPage,
-	mainPage: PDFPage
+	destSize: DestPageSize,
+	markerRotation: QuarterTurn = 0
 ): Promise<PreparedMarkerDraw> => {
-	const mainSize = {
-		width: mainPage.getWidth(),
-		height: mainPage.getHeight(),
-	};
+	const rotatedPage = await rotatePdfPage(markerPage, markerRotation);
 	const markerSize = {
-		width: markerPage.getWidth(),
-		height: markerPage.getHeight(),
+		width: rotatedPage.getWidth(),
+		height: rotatedPage.getHeight(),
 	};
 
-	const cropBox = computeTopLeftCropBox(mainSize, markerSize);
+	const cropBox = computeTopLeftCropBox(destSize, markerSize);
 
 	const embeddedPage =
 		cropBox == null
-			? await mainPdfDoc.embedPage(markerPage)
-			: await mainPdfDoc.embedPage(markerPage, cropBox);
+			? await destPdfDoc.embedPage(rotatedPage)
+			: await destPdfDoc.embedPage(rotatedPage, cropBox);
 
 	return {
 		embeddedPage,
