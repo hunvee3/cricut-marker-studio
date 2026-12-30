@@ -68,11 +68,27 @@ export const readLocalText = async (p: string): Promise<string> => {
 	return blob.text();
 };
 
+export const readLocalBytes = async (p: string): Promise<Uint8Array> => {
+	const blob = await readLocalBlob(p);
+	return new Uint8Array(await blob.arrayBuffer());
+};
+
 export const writeLocalText = async (p: string, text: string): Promise<void> => {
 	const res = await fetch(`/__cms/file?path=${encodeURIComponent(p)}`, {
 		method: 'PUT',
 		headers: { ...HEADERS, 'Content-Type': 'application/json' },
 		body: text,
+	});
+	if (!res.ok) throw await errorFrom(res);
+};
+
+export const writeLocalBytes = async (p: string, bytes: Uint8Array): Promise<void> => {
+	const copy = new Uint8Array(bytes.byteLength);
+	copy.set(bytes);
+	const res = await fetch(`/__cms/file?path=${encodeURIComponent(p)}`, {
+		method: 'PUT',
+		headers: { ...HEADERS, 'Content-Type': 'application/octet-stream' },
+		body: copy,
 	});
 	if (!res.ok) throw await errorFrom(res);
 };

@@ -8,7 +8,7 @@ const PREFIX = '/__cms/';
 const ROOTS = '__roots__';
 const READ_EXT = new Set(['.pdf', '.cmsproj']);
 const WRITE_EXT = new Set(['.cmsproj']);
-const MAX_WRITE_BYTES = 5 * 1024 * 1024;
+const MAX_WRITE_BYTES = 256 * 1024 * 1024;
 
 const sendJson = (res: ServerResponse, status: number, body: unknown) => {
 	res.statusCode = status;
@@ -127,7 +127,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse, next: () => voi
 				res.statusCode = 200;
 				res.setHeader(
 					'Content-Type',
-					ext === '.pdf' ? 'application/pdf' : 'application/json'
+					ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'
 				);
 				res.setHeader('Content-Length', String(st.size));
 				fs.createReadStream(target).pipe(res);

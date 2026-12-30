@@ -22,6 +22,8 @@ import { useOffsetAtom } from '../../store/atoms/offsetAtom';
 import { useEnableCutAtom } from '../../store/atoms/enableCutAtom';
 import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { usePrinterTransformAtom } from '../../store/atoms/printerTransformAtom';
+import { useMainRotationAtom } from '../../store/atoms/mainRotationAtom';
+import { useMarkerRotationAtom } from '../../store/atoms/markerRotationAtom';
 import { accents, sectionCardSx, type AccentTone } from '../../theme/accents';
 
 const Section = ({
@@ -65,6 +67,8 @@ const Settings = () => {
 	const [enableCut, setEnableCut] = useEnableCutAtom();
 	const [cutRegions, setCutRegions] = useCutRegionsAtom();
 	const [printerTransform] = usePrinterTransformAtom();
+	const [mainRotation] = useMainRotationAtom();
+	const [markerRotation] = useMarkerRotationAtom();
 	const [, setOutputPDF] = useOutputPDFAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
@@ -84,6 +88,8 @@ const Settings = () => {
 					enableCut,
 					cutRegions,
 					printerCompensation: printerTransform,
+					mainRotation,
+					markerRotation,
 				}
 			);
 			setOutputPDF(outputUrl);

@@ -1,13 +1,15 @@
 import { Typography } from '@mui/material';
-import { useSetAtom } from 'jotai';
+import { useSetAtom, useStore } from 'jotai';
 import PdfPickerInput from '../molecules/PdfPickerInput';
 import { useMarkerPDFAtom } from '../../store/atoms/markerPDFAtom';
 import { useOffsetAtom } from '../../store/atoms/offsetAtom';
 import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { documentPathsAtom } from '../../store/atoms/projectAtoms';
 import { resetAlignmentDelta } from '../../helpers/resetAlignmentDelta';
+import { resetPreviewSession } from '../../helpers/resetPreviewSession';
 
 const MarkerSettings = () => {
+	const store = useStore();
 	const [pdf, setPdf] = useMarkerPDFAtom();
 	const [, setOffset] = useOffsetAtom();
 	const [, setCutRegions] = useCutRegionsAtom();
@@ -16,6 +18,7 @@ const MarkerSettings = () => {
 		if (pdf?.url) URL.revokeObjectURL(pdf.url);
 		setOffset(resetAlignmentDelta());
 		setCutRegions([]);
+		resetPreviewSession(store);
 		setPdf({ file, url: URL.createObjectURL(file) });
 		setPaths((prev) => ({ ...prev, marker: path }));
 	};
