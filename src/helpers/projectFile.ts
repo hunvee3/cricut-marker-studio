@@ -16,6 +16,23 @@ import bookletGapMmAtom, { DEFAULT_BOOKLET_GAP_MM } from '../store/atoms/booklet
 import bookletContentHeightMmAtom, {
 	DEFAULT_BOOKLET_CONTENT_HEIGHT_MM,
 } from '../store/atoms/bookletContentHeightMmAtom';
+import previewZoomAtom, {
+	clampPreviewZoom,
+	DEFAULT_PREVIEW_ZOOM,
+} from '../store/atoms/previewZoomAtom';
+import mainOpacityAtom, {
+	clampMainOpacity,
+	DEFAULT_MAIN_OPACITY,
+} from '../store/atoms/mainOpacityAtom';
+import markerOpacityAtom, {
+	clampMarkerOpacity,
+	DEFAULT_MARKER_OPACITY,
+} from '../store/atoms/markerOpacityAtom';
+import calibrationFlipAtom, {
+	DEFAULT_CALIBRATION_FLIP,
+	normalizeCalibrationFlip,
+} from '../store/atoms/calibrationFlipAtom';
+import type { FlipStyle } from './calibrationTypes';
 import outputPDFAtom from '../store/atoms/outputPDFAtom';
 import {
 	activeTabAtom,
@@ -27,7 +44,7 @@ import {
 	type WorkspaceTab,
 } from '../store/atoms/projectAtoms';
 import { loadBookletSourceMeta } from './loadBookletSourceMeta';
-import { resetPreviewAids, resetPreviewSession } from './resetPreviewSession';
+import { resetPreviewSession } from './resetPreviewSession';
 import { looksLikeCmsprojArchive, packCmsproj, unpackCmsproj } from './projectArchive';
 import { unzip } from './projectZip';
 import { arrayBufferBytes } from './arrayBufferBytes';
@@ -74,6 +91,10 @@ export type ProjectSettings = {
 	printerCompensation: PrinterCompensationSettings;
 	bookletGapMm: number;
 	bookletContentHeightMm: number;
+	mainOpacity: number;
+	markerOpacity: number;
+	previewZoom: number;
+	calibrationFlip: FlipStyle;
 };
 
 export type ProjectFileV1 = {
@@ -183,6 +204,12 @@ const parseSettings = (
 			s.bookletContentHeightMm,
 			DEFAULT_BOOKLET_CONTENT_HEIGHT_MM
 		),
+		mainOpacity: clampMainOpacity(num(s.mainOpacity, DEFAULT_MAIN_OPACITY)),
+		markerOpacity: clampMarkerOpacity(
+			num(s.markerOpacity, DEFAULT_MARKER_OPACITY)
+		),
+		previewZoom: clampPreviewZoom(num(s.previewZoom, DEFAULT_PREVIEW_ZOOM)),
+		calibrationFlip: normalizeCalibrationFlip(s.calibrationFlip),
 	};
 };
 
@@ -216,6 +243,10 @@ export const buildProjectV2 = (store: Store): ProjectFileV2 => {
 			printerCompensation: structuredClone(store.get(printerTransformAtom)),
 			bookletGapMm: store.get(bookletGapMmAtom),
 			bookletContentHeightMm: store.get(bookletContentHeightMmAtom),
+			mainOpacity: store.get(mainOpacityAtom),
+			markerOpacity: store.get(markerOpacityAtom),
+			previewZoom: store.get(previewZoomAtom),
+			calibrationFlip: store.get(calibrationFlipAtom),
 		},
 	};
 };
@@ -441,6 +472,7 @@ export const resetWorkspace = (store: Store) => {
 	store.set(printerTransformAtom, defaultPrinterCompensation());
 	store.set(bookletGapMmAtom, DEFAULT_BOOKLET_GAP_MM);
 	store.set(bookletContentHeightMmAtom, DEFAULT_BOOKLET_CONTENT_HEIGHT_MM);
+	store.set(calibrationFlipAtom, DEFAULT_CALIBRATION_FLIP);
 	applyCardsState(store, defaultCardsProjectState());
 	store.set(imageCutterAtom, createDefaultCutterSession());
 	store.set(activeTabAtom, 'cards');
@@ -556,6 +588,7 @@ export const applyProject = async (
 	store.set(printerTransformAtom, structuredClone(opened.settings.printerCompensation));
 	store.set(bookletGapMmAtom, opened.settings.bookletGapMm);
 	store.set(bookletContentHeightMmAtom, opened.settings.bookletContentHeightMm);
+	store.set(calibrationFlipAtom, opened.settings.calibrationFlip);
 	applyCardsState(
 		store,
 		opened.cards
@@ -568,7 +601,9 @@ export const applyProject = async (
 	);
 	store.set(activeTabAtom, opened.activeTab);
 	store.set(projectMetaAtom, { name: opened.name, path: projectPath });
-	resetPreviewAids(store);
+	store.set(mainOpacityAtom, opened.settings.mainOpacity);
+	store.set(markerOpacityAtom, opened.settings.markerOpacity);
+	store.set(previewZoomAtom, opened.settings.previewZoom);
 
 	return { missing };
 };

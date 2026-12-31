@@ -54,8 +54,10 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const color = normalizeCutMarkColor(layout.cutMarkColor);
 	const [colorDraft, setColorDraft] = useState(color);
 	const marksHidden = style === 'none';
-	const [radiusMm, setRadiusMm] = useState(DEFAULT_CUT_GRID_RADIUS_MM);
-	const [radiusDraft, setRadiusDraft] = useState(String(DEFAULT_CUT_GRID_RADIUS_MM));
+	const radiusMm = Number.isFinite(layout.cutGridRadiusMm)
+		? layout.cutGridRadiusMm
+		: DEFAULT_CUT_GRID_RADIUS_MM;
+	const [radiusDraft, setRadiusDraft] = useState(formatCutGridMm(radiusMm));
 
 	const slots = useMemo(
 		() => firstSheetCutSlots(layout, advancedSlots),
@@ -71,12 +73,15 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	}, [color]);
 
 	useEffect(() => {
+		setRadiusDraft(formatCutGridMm(radiusMm));
+	}, [radiusMm]);
+
+	useEffect(() => {
 		const next = clampCutGridRadiusMm(radiusMm, slots, DEFAULT_CUT_GRID_RADIUS_MM);
 		if (next !== radiusMm) {
-			setRadiusMm(next);
-			setRadiusDraft(formatCutGridMm(next));
+			setLayout((prev) => ({ ...prev, cutGridRadiusMm: next }));
 		}
-	}, [radiusMm, slots]);
+	}, [radiusMm, setLayout, slots]);
 
 	const handleStyle = (value: string) => {
 		setLayout((prev) => ({ ...prev, cutMarks: resolveCutMarkStyle(value) }));
@@ -95,7 +100,7 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 			return;
 		}
 		const next = clampCutGridRadiusMm(parsed, slots, radiusMm);
-		setRadiusMm(next);
+		setLayout((prev) => ({ ...prev, cutGridRadiusMm: next }));
 		setRadiusDraft(formatCutGridMm(next));
 	};
 

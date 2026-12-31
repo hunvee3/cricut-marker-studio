@@ -54,6 +54,8 @@ export type CardsLayoutSettings = {
 	backgroundColor: string;
 	cutMarks: CutMarkStyle;
 	cutMarkColor: string;
+	/** Corner radius of the plotter cut SVG, in millimetres. */
+	cutGridRadiusMm: number;
 	layoutMode: LayoutMode;
 	duplexMode: DuplexMode;
 	duplexFlip: DuplexFlip;
