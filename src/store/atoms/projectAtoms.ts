@@ -1,5 +1,4 @@
 import { atom, useAtom } from 'jotai';
-import { detectLocale } from './preferencesAtom';
 
 export type WorkspaceTab = 'markers' | 'booklet' | 'cards';
 
@@ -25,14 +24,9 @@ export type ProjectMeta = {
 	path: string | null;
 };
 
-export const DEFAULT_PROJECT_NAME = 'Untitled project';
-export const DEFAULT_PROJECT_NAME_ES = 'Proyecto sin título';
+export const DEFAULT_PROJECT_NAME = 'Untitled';
 
-export const untitledProjectName = (locale: 'en' | 'es' = detectLocale()): string =>
-	locale === 'es' ? DEFAULT_PROJECT_NAME_ES : DEFAULT_PROJECT_NAME;
-
-export const isUntitledProjectName = (name: string): boolean =>
-	name === DEFAULT_PROJECT_NAME || name === DEFAULT_PROJECT_NAME_ES;
+export const untitledProjectName = (): string => DEFAULT_PROJECT_NAME;
 
 export const projectMetaAtom = atom<ProjectMeta>({
 	name: untitledProjectName(),

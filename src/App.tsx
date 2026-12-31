@@ -4,7 +4,7 @@ import { Box, CssBaseline, Switch, Tab, Tabs, ThemeProvider, ToggleButton, Toggl
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import { useEffect, useMemo } from 'react';
-import logo from './assets/pnp-mate-logo.jpg';
+import logo from './assets/pnp-studio-logo.svg';
 import { useI18n } from './i18n/useI18n';
 import { useActiveTabAtom, type WorkspaceTab } from './store/atoms/projectAtoms';
 import { useColorModeAtom } from './store/atoms/preferencesAtom';
@@ -76,7 +76,7 @@ function App() {
 							alignItems: 'center',
 							justifyContent: 'space-between',
 							gap: 1.5,
-							mb: { xs: 1, md: 1.5 },
+							mb: { xs: 0.75, md: 1 },
 						}}
 					>
 						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>

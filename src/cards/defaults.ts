@@ -27,6 +27,7 @@ export const DEFAULT_CARDS_LAYOUT: CardsLayoutSettings = {
 	cutMarkColor: '#8c8c8c',
 	layoutMode: 'grid',
 	duplexMode: 'same-back',
+	duplexFlip: 'long-edge',
 	sharedBack: null,
 	backScale: 1,
 	backRotationDeg: 0,

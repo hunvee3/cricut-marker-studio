@@ -5,19 +5,23 @@ import {
 	DialogActions,
 	DialogContent,
 	DialogTitle,
+	Divider,
+	ListItemIcon,
+	ListItemText,
+	Menu,
+	MenuItem,
 	Snackbar,
 	Stack,
-	TextField,
 	Typography,
 } from '@mui/material';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import SaveAsOutlinedIcon from '@mui/icons-material/SaveAsOutlined';
-import { useAtom, useAtomValue, useStore } from 'jotai';
-import { useEffect, useRef, useState } from 'react';
+import { useAtomValue, useStore } from 'jotai';
+import { useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from '../../i18n/useI18n';
-import FieldWithHelp from '../atoms/FieldWithHelp';
 import AppDialog from './AppDialog';
 import {
 	applyProject,
@@ -27,33 +31,43 @@ import {
 	PROJECT_EXTENSION,
 	type ApplyResult,
 } from '../../helpers/projectFile';
-import {
-	projectMetaAtom,
-	isUntitledProjectName,
-	untitledProjectName,
-} from '../../store/atoms/projectAtoms';
+import { projectMetaAtom, untitledProjectName } from '../../store/atoms/projectAtoms';
 import mainPDFAtom from '../../store/atoms/mainPDFAtom';
 import markerPDFAtom from '../../store/atoms/markerPDFAtom';
 import bookletSourcePdfAtom from '../../store/atoms/bookletSourcePdfAtom';
 import cardsDeckAtom from '../../store/atoms/cardsDeckAtom';
 import cardsLayoutAtom from '../../store/atoms/cardsLayoutAtom';
+import imageCutterAtom from '../../store/atoms/imageCutterAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { arrayBufferBytes } from '../../helpers/arrayBufferBytes';
 
-const actionButtonSx = {
-	minWidth: 0,
-	px: { xs: 0.5, sm: 1.25 },
-	'& .MuiButton-startIcon': { mr: { xs: 0.25, sm: 0.75 } },
-} as const;
-
 type Notice = { severity: 'success' | 'warning' | 'error'; text: string };
 
-type SaveFilePickerWindow = Window & {
+type ProjectFilePickerWindow = Window & {
 	showSaveFilePicker?: (options: {
 		suggestedName?: string;
 		types?: { description: string; accept: Record<string, string[]> }[];
 	}) => Promise<FileSystemFileHandle>;
+	showOpenFilePicker?: (options: {
+		id?: string;
+		multiple?: boolean;
+		excludeAcceptAllOption?: boolean;
+		types?: { description: string; accept: Record<string, string[]> }[];
+	}) => Promise<FileSystemFileHandle[]>;
 };
+
+const PROJECT_OPEN_ACCEPT =
+	'.cmsproj,.CMSPROJ,application/octet-stream,application/json,*/*';
+
+const visuallyHiddenInputSx = {
+	position: 'fixed',
+	top: -1000,
+	left: 0,
+	width: 1,
+	height: 1,
+	opacity: 0,
+	overflow: 'hidden',
+} as const;
 
 const downloadBytes = (bytes: Uint8Array, fileName: string) => {
 	const blob = new Blob([arrayBufferBytes(bytes)], { type: 'application/octet-stream' });
@@ -72,38 +86,47 @@ const projectFileName = (name: string) => {
 		: `${trimmed}${PROJECT_EXTENSION}`;
 };
 
+const projectNameFromFile = (fileName: string) => {
+	const trimmed = fileName.trim();
+	const withoutExt = trimmed.toLowerCase().endsWith(PROJECT_EXTENSION)
+		? trimmed.slice(0, -PROJECT_EXTENSION.length)
+		: trimmed;
+	return withoutExt.trim() || untitledProjectName();
+};
+
 const ProjectMenu = () => {
 	const { t } = useI18n();
 	const store = useStore();
-	const untitledName = t('untitledProject');
-	const [meta, setMeta] = useAtom(projectMetaAtom);
+	const meta = useAtomValue(projectMetaAtom);
 	const mainPdf = useAtomValue(mainPDFAtom);
 	const markerPdf = useAtomValue(markerPDFAtom);
 	const bookletPdf = useAtomValue(bookletSourcePdfAtom);
 	const cardsDeck = useAtomValue(cardsDeckAtom);
 	const cardsLayout = useAtomValue(cardsLayoutAtom);
+	const imageCutter = useAtomValue(imageCutterAtom);
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [missing, setMissing] = useState<ApplyResult['missing']>([]);
+	const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 	const openInputRef = useRef<HTMLInputElement>(null);
 	const reselectInputRef = useRef<HTMLInputElement>(null);
 	const reselectRoleRef = useRef<string | null>(null);
+	const menuOpen = Boolean(menuAnchor);
 
 	const hasWork = Boolean(
 		mainPdf ||
 			markerPdf ||
 			bookletPdf ||
 			cardsDeck.length > 0 ||
-			cardsLayout.sharedBack
+			cardsLayout.sharedBack ||
+			Boolean(imageCutter.source)
 	);
-	useEffect(() => {
-		setMeta((prev) => {
-			if (isUntitledProjectName(prev.name)) {
-				return prev.name === untitledName ? prev : { ...prev, name: untitledName };
-			}
-			return prev;
-		});
-	}, [meta.name, setMeta, untitledName]);
+
+	const closeMenu = () => setMenuAnchor(null);
+
+	const toggleMenu = (event: MouseEvent<HTMLButtonElement>) => {
+		setMenuAnchor((prev) => (prev ? null : event.currentTarget));
+	};
 
 	const reportOpen = (
 		name: string,
@@ -142,13 +165,12 @@ const ProjectMenu = () => {
 	const saveBytesInBrowser = async () => {
 		setBusy(true);
 		try {
-			const bytes = await buildProjectBytes(store);
-			const fileName = projectFileName(meta.name);
-			const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
+			const suggestedName = projectFileName(meta.name);
+			const picker = (window as ProjectFilePickerWindow).showSaveFilePicker;
 			if (picker) {
 				try {
 					const handle = await picker({
-						suggestedName: fileName,
+						suggestedName,
 						types: [
 							{
 								description: t('projectFileDescription'),
@@ -156,10 +178,16 @@ const ProjectMenu = () => {
 							},
 						],
 					});
+					const chosenName = projectNameFromFile(handle.name);
+					store.set(projectMetaAtom, (prev) => ({ ...prev, name: chosenName }));
+					const bytes = await buildProjectBytes(store);
 					const writable = await handle.createWritable();
 					await writable.write(arrayBufferBytes(bytes));
 					await writable.close();
-					setNotice({ severity: 'success', text: t('savedFile', { name: fileName }) });
+					setNotice({
+						severity: 'success',
+						text: t('savedFile', { name: projectFileName(chosenName) }),
+					});
 					return;
 				} catch (err) {
 					if (err instanceof DOMException && err.name === 'AbortError') {
@@ -168,10 +196,11 @@ const ProjectMenu = () => {
 					}
 				}
 			}
-			downloadBytes(bytes, fileName);
+			const bytes = await buildProjectBytes(store);
+			downloadBytes(bytes, suggestedName);
 			setNotice({
 				severity: 'success',
-				text: t('downloadedFile', { name: fileName }),
+				text: t('downloadedFile', { name: suggestedName }),
 			});
 		} catch (err) {
 			setNotice({
@@ -190,6 +219,32 @@ const ProjectMenu = () => {
 	};
 
 	const handleOpen = () => {
+		const picker = (window as ProjectFilePickerWindow).showOpenFilePicker;
+		if (picker) {
+			void (async () => {
+				try {
+					const [handle] = await picker({
+						id: 'pnp-studio-project',
+						multiple: false,
+						excludeAcceptAllOption: false,
+						types: [
+							{
+								description: t('projectFileDescription'),
+								accept: {
+									'application/octet-stream': ['.cmsproj', '.CMSPROJ'],
+								},
+							},
+						],
+					});
+					if (!handle) return;
+					await handleBrowserOpen(await handle.getFile());
+				} catch (err) {
+					if (err instanceof DOMException && err.name === 'AbortError') return;
+					openInputRef.current?.click();
+				}
+			})();
+			return;
+		}
 		openInputRef.current?.click();
 	};
 
@@ -232,87 +287,94 @@ const ProjectMenu = () => {
 		setMissing((prev) => prev.filter((item) => item.role !== role));
 	};
 
+	const runMenuAction = (action: () => void) => {
+		closeMenu();
+		action();
+	};
+
 	return (
 		<>
 			<Box
 				sx={{
-					display: 'grid',
-					gridTemplateColumns: { xs: '1fr', sm: 'minmax(160px, 1fr) auto' },
-					gap: 1,
+					display: 'flex',
 					alignItems: 'center',
-					mb: 1.25,
+					minHeight: 40,
 				}}
 			>
-				<FieldWithHelp
-					label={t('projectName')}
-					help={t('projectNameHelp')}
-				>
-					<TextField
-						size="small"
-						fullWidth
-						label={t('projectName')}
-						value={meta.name}
-						onChange={(e) => setMeta((prev) => ({ ...prev, name: e.target.value }))}
-						onBlur={() =>
-							setMeta((prev) => ({ ...prev, name: prev.name.trim() || untitledProjectName() }))
-						}
-					/>
-				</FieldWithHelp>
-				<Box
+				<Button
+					id="project-file-menu-button"
+					aria-controls={menuOpen ? 'project-file-menu' : undefined}
+					aria-haspopup="true"
+					aria-expanded={menuOpen}
+					onClick={toggleMenu}
+					disabled={busy}
+					endIcon={<ArrowDropDownIcon />}
 					sx={{
-						display: 'grid',
-						gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-						gap: 0.75,
-						width: { xs: '100%', sm: 'auto' },
+						minWidth: 0,
+						minHeight: 36,
+						px: 1.25,
+						flexShrink: 0,
+						color: 'text.primary',
+						bgcolor: menuOpen ? 'action.selected' : 'transparent',
+						'&:hover': { bgcolor: 'action.hover' },
 					}}
 				>
-					<Button
-						size="small"
-						startIcon={<NoteAddOutlinedIcon />}
-						onClick={handleNew}
+					{t('fileMenu')}
+				</Button>
+				<Menu
+					id="project-file-menu"
+					anchorEl={menuAnchor}
+					open={menuOpen}
+					onClose={closeMenu}
+					MenuListProps={{ 'aria-labelledby': 'project-file-menu-button', dense: true }}
+					anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+					transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+					slotProps={{
+						paper: {
+							sx: { minWidth: 200, mt: 0.5 },
+						},
+					}}
+				>
+					<MenuItem onClick={() => runMenuAction(handleNew)} disabled={busy}>
+						<ListItemIcon>
+							<NoteAddOutlinedIcon fontSize="small" />
+						</ListItemIcon>
+						<ListItemText>{t('newProject')}</ListItemText>
+					</MenuItem>
+					<MenuItem
+						onClick={() => {
+							handleOpen();
+							closeMenu();
+						}}
 						disabled={busy}
-						sx={actionButtonSx}
 					>
-						{t('newProject')}
-					</Button>
-					<Button
-						size="small"
-						startIcon={<FolderOpenOutlinedIcon />}
-						onClick={handleOpen}
-						disabled={busy}
-						sx={actionButtonSx}
-					>
-						{t('openProject')}
-					</Button>
-					<Button
-						size="small"
-						variant="contained"
-						startIcon={<SaveOutlinedIcon />}
-						onClick={handleSave}
-						disabled={busy}
-						sx={actionButtonSx}
-					>
-						{t('saveProject')}
-					</Button>
-					<Button
-						size="small"
-						startIcon={<SaveAsOutlinedIcon />}
-						onClick={handleSave}
-						disabled={busy}
-						sx={actionButtonSx}
-					>
-						{t('saveProjectAs')}
-					</Button>
-				</Box>
+						<ListItemIcon>
+							<FolderOpenOutlinedIcon fontSize="small" />
+						</ListItemIcon>
+						<ListItemText>{t('openProject')}</ListItemText>
+					</MenuItem>
+					<Divider />
+					<MenuItem onClick={() => runMenuAction(handleSave)} disabled={busy}>
+						<ListItemIcon>
+							<SaveOutlinedIcon fontSize="small" />
+						</ListItemIcon>
+						<ListItemText>{t('saveProject')}</ListItemText>
+					</MenuItem>
+					<MenuItem onClick={() => runMenuAction(handleSave)} disabled={busy}>
+						<ListItemIcon>
+							<SaveAsOutlinedIcon fontSize="small" />
+						</ListItemIcon>
+						<ListItemText>{t('saveProjectAs')}</ListItemText>
+					</MenuItem>
+				</Menu>
 			</Box>
-			<Alert severity="info" sx={{ mb: 1.25, py: 0.25 }}>
-				{t('saveDownloadsHint')}
-			</Alert>
 			<input
 				ref={openInputRef}
 				type="file"
-				accept=".cmsproj,application/octet-stream,application/json"
-				hidden
+				accept={PROJECT_OPEN_ACCEPT}
+				aria-hidden="true"
+				tabIndex={-1}
+				style={visuallyHiddenInputSx}
 				onChange={(e) => {
 					const file = e.target.files?.[0];
 					e.target.value = '';
@@ -323,7 +385,9 @@ const ProjectMenu = () => {
 				ref={reselectInputRef}
 				type="file"
 				accept="application/pdf,.pdf"
-				hidden
+				aria-hidden="true"
+				tabIndex={-1}
+				style={visuallyHiddenInputSx}
 				onChange={(e) => {
 					const file = e.target.files?.[0];
 					const role = reselectRoleRef.current;
