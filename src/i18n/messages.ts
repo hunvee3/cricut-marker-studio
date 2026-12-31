@@ -356,6 +356,14 @@ export const en = {
 	cutMarkColor: 'Cut mark color',
 	colour: 'Colour',
 	cutMarkColorHelp: 'Colour of the cut guides, as a hex value such as #8c8c8c.',
+	plotterSvg: 'Plotter SVG',
+	cutGridRadius: 'Corner radius (mm)',
+	cutGridRadiusHelp:
+		'Radius applied to every card shape in the downloaded drawing.',
+	cutGridSizeNote: 'SVG size: {width} × {height} mm',
+	cutGridSizeEmpty: 'SVG size: no grid',
+	cutGridDownload: 'Download cut SVG',
+	cutGridEmpty: 'There is no card grid to export.',
 	backAlignment: 'Back alignment',
 	backAlignmentHelp:
 		'Nudge backs so they line up after a long-edge flip. Scale is around each slot centre. Positive X moves right; positive Y moves down.',
@@ -745,6 +753,14 @@ export const es: Record<MessageKey, string> = {
 	cutMarkColor: 'Color de las marcas de corte',
 	colour: 'Color',
 	cutMarkColorHelp: 'Color de las guías de corte, como valor hexadecimal, por ejemplo #8c8c8c.',
+	plotterSvg: 'SVG de plotter',
+	cutGridRadius: 'Radio de esquina (mm)',
+	cutGridRadiusHelp:
+		'Radio aplicado a cada forma de carta en el dibujo descargado.',
+	cutGridSizeNote: 'Tamaño del SVG: {width} × {height} mm',
+	cutGridSizeEmpty: 'Tamaño del SVG: sin cuadrícula',
+	cutGridDownload: 'Descargar SVG de corte',
+	cutGridEmpty: 'No hay una cuadrícula de cartas para exportar.',
 	backAlignment: 'Alineación del reverso',
 	backAlignmentHelp:
 		'Ajusta los reversos para que coincidan tras un volteo por el borde largo. La escala es alrededor del centro de cada hueco. X positivo mueve a la derecha; Y positivo mueve hacia abajo.',
