@@ -13,6 +13,7 @@ import {
 } from './applyBackTransform';
 import { normalizeCopies } from './cardDeckOps';
 import { isCutMarkStyle, normalizeCutMarkColor } from './cardCutMarks';
+import { DEFAULT_CUT_GRID_RADIUS_MM } from './cardCutGridSvg';
 import {
 	clampCardHeightMm,
 	clampCardWidthMm,
@@ -142,6 +143,7 @@ export const serializeCardsProject = (
 		backgroundColor: layout.backgroundColor,
 		cutMarks: layout.cutMarks,
 		cutMarkColor: normalizeCutMarkColor(layout.cutMarkColor),
+		cutGridRadiusMm: normalizeCutGridRadiusMm(layout.cutGridRadiusMm),
 		layoutMode: layout.layoutMode,
 		duplexMode: layout.duplexMode,
 		duplexFlip: normalizeDuplexFlip(layout.duplexFlip),
@@ -205,6 +207,13 @@ const parseCutMarks = (value: unknown): CutMarkStyle =>
 	typeof value === 'string' && isCutMarkStyle(value)
 		? value
 		: DEFAULT_CARDS_LAYOUT.cutMarks;
+
+const normalizeCutGridRadiusMm = (value: unknown): number => {
+	const radius = typeof value === 'number' ? value : Number(value);
+	return Number.isFinite(radius) && radius >= 0
+		? radius
+		: DEFAULT_CUT_GRID_RADIUS_MM;
+};
 
 const parseDuplexMode = (value: unknown): DuplexMode =>
 	typeof value === 'string'
@@ -296,6 +305,7 @@ export const parseCardsProject = (value: unknown): SerializedCardsProject | null
 			),
 			cutMarks: parseCutMarks(layoutRaw.cutMarks),
 			cutMarkColor: normalizeCutMarkColor(layoutRaw.cutMarkColor),
+			cutGridRadiusMm: normalizeCutGridRadiusMm(layoutRaw.cutGridRadiusMm),
 			layoutMode: parseLayoutMode(layoutRaw.layoutMode),
 			duplexMode: parseDuplexMode(layoutRaw.duplexMode),
 			duplexFlip: normalizeDuplexFlip(layoutRaw.duplexFlip),

@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { HelpLabel } from '../atoms/FieldWithHelp';
 import { buildCalibrationPdf } from '../../helpers/buildCalibrationPdf';
 import type { FlipStyle } from '../../helpers/calibrationTypes';
+import { useCalibrationFlipAtom } from '../../store/atoms/calibrationFlipAtom';
 import { MM_TO_PT } from '../../helpers/mmToPdfPoints';
 import { resolveCalibrationPageSize } from '../../helpers/resolveCalibrationPageSize';
 import type { MainPDF } from '../../store/atoms/mainPDFAtom';
@@ -31,7 +32,7 @@ type Props = {
 /** Prints a 2-page calibration sheet with graduated marks so offsets can be measured by hand. */
 const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 	const { t } = useI18n();
-	const [flipStyle, setFlipStyle] = useState<FlipStyle>('long-edge');
+	const [flipStyle, setFlipStyle] = useCalibrationFlipAtom();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
