@@ -1,14 +1,23 @@
-import { Box, MenuItem, Stack, TextField } from '@mui/material';
+import { Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FieldWithHelp from '../../atoms/FieldWithHelp';
 import OptionHelp from '../../atoms/OptionHelp';
 import CardsPanelSection from './CardsPanelSection';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
+import { useCardsAdvancedSlotsAtom } from '../../../store/atoms/cardsAdvancedSlotsAtom';
 import { DEFAULT_CARDS_LAYOUT } from '../../../cards/defaults';
 import type { CutMarkStyle } from '../../../cards/types';
 import { isCutMarkStyle, normalizeCutMarkColor } from '../../../helpers/cardCutMarks';
+import {
+	buildCutGridDrawing,
+	clampCutGridRadiusMm,
+	CUT_GRID_SVG_FILE_NAME,
+	DEFAULT_CUT_GRID_RADIUS_MM,
+	firstSheetCutSlots,
+	formatCutGridMm,
+} from '../../../helpers/cardCutGridSvg';
 import { useI18n } from '../../../i18n/useI18n';
 import type { MessageKey } from '../../../i18n/messages';
 
@@ -27,17 +36,47 @@ const CUT_MARK_OPTIONS: {
 const resolveCutMarkStyle = (value: string): CutMarkStyle =>
 	isCutMarkStyle(value) ? value : DEFAULT_CARDS_LAYOUT.cutMarks;
 
+const downloadSvg = (markup: string, fileName: string) => {
+	const blob = new Blob([markup], { type: 'image/svg+xml' });
+	const url = URL.createObjectURL(blob);
+	const anchor = document.createElement('a');
+	anchor.href = url;
+	anchor.download = fileName;
+	anchor.click();
+	URL.revokeObjectURL(url);
+};
+
 const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
+	const [advancedSlots] = useCardsAdvancedSlotsAtom();
 	const style = resolveCutMarkStyle(layout.cutMarks);
 	const color = normalizeCutMarkColor(layout.cutMarkColor);
 	const [colorDraft, setColorDraft] = useState(color);
 	const marksHidden = style === 'none';
+	const [radiusMm, setRadiusMm] = useState(DEFAULT_CUT_GRID_RADIUS_MM);
+	const [radiusDraft, setRadiusDraft] = useState(String(DEFAULT_CUT_GRID_RADIUS_MM));
+
+	const slots = useMemo(
+		() => firstSheetCutSlots(layout, advancedSlots),
+		[layout, advancedSlots]
+	);
+	const drawing = useMemo(
+		() => buildCutGridDrawing(layout, advancedSlots, radiusMm),
+		[layout, advancedSlots, radiusMm]
+	);
 
 	useEffect(() => {
 		setColorDraft(color);
 	}, [color]);
+
+	useEffect(() => {
+		const next = clampCutGridRadiusMm(radiusMm, slots, DEFAULT_CUT_GRID_RADIUS_MM);
+		if (next !== radiusMm) {
+			setRadiusMm(next);
+			setRadiusDraft(formatCutGridMm(next));
+		}
+	}, [radiusMm, slots]);
 
 	const handleStyle = (value: string) => {
 		setLayout((prev) => ({ ...prev, cutMarks: resolveCutMarkStyle(value) }));
@@ -47,6 +86,22 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 		const next = normalizeCutMarkColor(raw);
 		setColorDraft(next);
 		setLayout((prev) => ({ ...prev, cutMarkColor: next }));
+	};
+
+	const commitRadius = (raw: string) => {
+		const parsed = Number(raw);
+		if (raw.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+			setRadiusDraft(formatCutGridMm(radiusMm));
+			return;
+		}
+		const next = clampCutGridRadiusMm(parsed, slots, radiusMm);
+		setRadiusMm(next);
+		setRadiusDraft(formatCutGridMm(next));
+	};
+
+	const handleDownload = () => {
+		if (!drawing) return;
+		downloadSvg(drawing.markup, drawing.fileName || CUT_GRID_SVG_FILE_NAME);
 	};
 
 	return (
@@ -135,6 +190,58 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 							}}
 						/>
 					</FieldWithHelp>
+				</Stack>
+
+				<Stack spacing={1.25}>
+					<Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+						{t('plotterSvg')}
+					</Typography>
+
+					<FieldWithHelp
+						label={t('cutGridRadius')}
+						help={t('cutGridRadiusHelp')}
+					>
+						<TextField
+							label={t('cutGridRadius')}
+							size="small"
+							fullWidth
+							type="number"
+							value={radiusDraft}
+							disabled={!drawing}
+							onChange={(e) => setRadiusDraft(e.target.value)}
+							onBlur={() => commitRadius(radiusDraft)}
+							inputProps={{
+								step: 0.1,
+								min: 0,
+								onKeyDown: (e) => {
+									if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+								},
+							}}
+						/>
+					</FieldWithHelp>
+
+					<Typography variant="body2" color="text.secondary">
+						{drawing
+							? t('cutGridSizeNote', {
+									width: formatCutGridMm(drawing.widthMm),
+									height: formatCutGridMm(drawing.heightMm),
+								})
+							: t('cutGridSizeEmpty')}
+					</Typography>
+
+					{!drawing && (
+						<Typography variant="body2" color="text.secondary">
+							{t('cutGridEmpty')}
+						</Typography>
+					)}
+
+					<Button
+						variant="outlined"
+						onClick={handleDownload}
+						disabled={!drawing}
+					>
+						{t('cutGridDownload')}
+					</Button>
 				</Stack>
 			</Stack>
 		</CardsPanelSection>
