@@ -11,13 +11,18 @@ export const accents = {
 
 export type AccentTone = { accent: string; soft: string };
 
+/** Soft diagonal wash used on cards and modal papers. */
+export const cardSurfaceSx = (tone: AccentTone) => ({
+	bgcolor: 'background.paper',
+	backgroundImage: `linear-gradient(135deg, ${tone.soft} 0%, transparent 58%)`,
+});
+
 export const sectionCardSx = (tone: AccentTone) => ({
 	p: { xs: 1.5, md: 2 },
 	borderRadius: 1,
 	border: '1px solid',
 	borderColor: 'divider',
-	bgcolor: 'background.paper',
-	backgroundImage: `linear-gradient(135deg, ${tone.soft} 0%, transparent 58%)`,
+	...cardSurfaceSx(tone),
 	position: 'relative' as const,
 	overflow: 'visible',
 	'&::before': {

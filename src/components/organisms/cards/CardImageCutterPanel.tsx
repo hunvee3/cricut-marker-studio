@@ -41,6 +41,7 @@ import { zipStore } from '../../../helpers/projectZip';
 import { useCardsDeckAtom } from '../../../store/atoms/cardsDeckAtom';
 import { useImageCutterAtom } from '../../../store/atoms/imageCutterAtom';
 import { useI18n } from '../../../i18n/useI18n';
+import { accents } from '../../../theme/accents';
 
 const parseMmField = (raw: string, fallback: number): number => {
 	if (raw.trim() === '') return fallback;
@@ -570,7 +571,13 @@ const CardImageCutterPanel = () => {
 					viewRef.current = view;
 				}}
 			/>
-			<AppDialog open={destinationOpen} onClose={() => setDestinationOpen(false)} maxWidth="xs" fullWidth>
+			<AppDialog
+				open={destinationOpen}
+				onClose={() => setDestinationOpen(false)}
+				maxWidth="xs"
+				fullWidth
+				tone={accents.marker}
+			>
 				<DialogTitle>{t('cutterDestinationTitle')}</DialogTitle>
 				<DialogContent>
 					<Typography variant="body2">{t('cutterDestinationHelp')}</Typography>

@@ -334,6 +334,15 @@ export const en = {
 		'Keep the card at trim size. Stretch the last pixels of each border outward into the bleed, including the corners.',
 	outerFrames: 'Outer frames',
 	outerFramesHelp: 'Draw a thin rectangle around each card trim.',
+	noFlip: 'No flip',
+	cardsDuplexFlipHelp:
+		'Match the printer duplex setting. Flip changes back slot positions. Card artwork is never mirrored left-to-right. Short edge also flips each back top-to-bottom.',
+	cardsLongEdgeHelp:
+		'Flip the sheet on the long edge. Back columns reverse so each back lands behind its front. Card artwork stays unmirrored.',
+	cardsShortEdgeHelp:
+		'Flip the sheet on the short edge. Back rows reverse and each back is flipped top-to-bottom so it lands behind its front.',
+	cardsNoFlipHelp:
+		'Leave backs in the same slot order and orientation as the fronts. Use this when the printer or hand feed does not flip the sheet.',
 	backgroundColor: 'Background color',
 	background: 'Background',
 	backgroundHelp: 'Sheet background colour, as a hex value such as #ffffff.',
@@ -362,7 +371,7 @@ export const en = {
 	cutGridEmpty: 'There is no card grid to export.',
 	backAlignment: 'Back alignment',
 	backAlignmentHelp:
-		'Nudge backs so they line up after a long-edge flip. Scale is around each slot centre. Positive X moves right; positive Y moves down.',
+		'Nudge backs so they line up after the selected duplex flip. Scale is around each slot centre. Positive X moves right; positive Y moves down.',
 	backAlignmentSingle:
 		'Single-sided mode prints fronts only. Choose a duplex mode in Deck to scale, rotate, or shift backs.',
 	scale: 'Scale',
@@ -774,6 +783,15 @@ export const es: Record<MessageKey, string> = {
 		'Mantiene la carta en el tamaño de corte. Estira los últimos píxeles de cada borde hacia el sangrado, incluidas las esquinas.',
 	outerFrames: 'Marcos exteriores',
 	outerFramesHelp: 'Dibuja un rectángulo fino alrededor del corte de cada carta.',
+	noFlip: 'Sin volteo',
+	cardsDuplexFlipHelp:
+		'Haz coincidir el ajuste dúplex de la impresora. El volteo cambia las posiciones de los huecos del reverso. El arte nunca se refleja de izquierda a derecha. El borde corto también voltea cada reverso de arriba abajo.',
+	cardsLongEdgeHelp:
+		'Voltea la hoja por el borde largo. Las columnas del reverso se invierten para que cada reverso quede detrás de su anverso. El arte no se refleja.',
+	cardsShortEdgeHelp:
+		'Voltea la hoja por el borde corto. Las filas del reverso se invierten y cada reverso se voltea de arriba abajo para quedar detrás de su anverso.',
+	cardsNoFlipHelp:
+		'Deja los reversos en el mismo orden de huecos y la misma orientación que los anversos. Úsalo cuando la impresora o la alimentación manual no voltean la hoja.',
 	backgroundColor: 'Color de fondo',
 	background: 'Fondo',
 	backgroundHelp: 'Color de fondo de la hoja, como valor hexadecimal, por ejemplo #ffffff.',
@@ -802,7 +820,7 @@ export const es: Record<MessageKey, string> = {
 	cutGridEmpty: 'No hay una cuadrícula de cartas para exportar.',
 	backAlignment: 'Alineación del reverso',
 	backAlignmentHelp:
-		'Ajusta los reversos para que coincidan tras un volteo por el borde largo. La escala es alrededor del centro de cada hueco. X positivo mueve a la derecha; Y positivo mueve hacia abajo.',
+		'Ajusta los reversos para que coincidan tras el volteo dúplex elegido. La escala es alrededor del centro de cada hueco. X positivo mueve a la derecha; Y positivo mueve hacia abajo.',
 	backAlignmentSingle:
 		'El modo de una cara imprime solo anversos. Elige un modo dúplex en Mazo para escalar, girar o desplazar reversos.',
 	scale: 'Escala',

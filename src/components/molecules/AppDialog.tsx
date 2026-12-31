@@ -5,6 +5,11 @@ import {
 	useState,
 	type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { accents, cardSurfaceSx, type AccentTone } from '../../theme/accents';
+
+type AppDialogProps = DialogProps & {
+	tone?: AccentTone;
+};
 
 const KEEP_VISIBLE_PX = 56;
 
@@ -77,8 +82,9 @@ const AppDialog = ({
 	PaperProps,
 	slotProps,
 	children,
+	tone = accents.main,
 	...props
-}: DialogProps) => {
+}: AppDialogProps) => {
 	const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
 	const offsetRef = useRef(offset);
 	const dragRef = useRef<DragSession | null>(null);
@@ -161,6 +167,7 @@ const AppDialog = ({
 						position: 'relative',
 						left: offset.x,
 						top: offset.y,
+						...cardSurfaceSx(tone),
 						'& .MuiDialogTitle-root': {
 							cursor: 'move',
 							userSelect: 'none',

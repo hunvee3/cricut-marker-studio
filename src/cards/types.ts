@@ -14,6 +14,9 @@ export type CardBleedMode = 'scale' | 'expand';
 
 export type DuplexMode = 'single' | 'same-back' | 'different-backs';
 
+/** Printer duplex flip. Long edge is the current default for portrait sheets. */
+export type DuplexFlip = 'long-edge' | 'short-edge' | 'none';
+
 export type CutMarkStyle = 'none' | 'normal' | 'cross' | 'perforation' | 'to-edge';
 
 export type LayoutMode = 'grid' | 'gutterfold' | 'stacked' | 'advanced';
@@ -53,6 +56,7 @@ export type CardsLayoutSettings = {
 	cutMarkColor: string;
 	layoutMode: LayoutMode;
 	duplexMode: DuplexMode;
+	duplexFlip: DuplexFlip;
 	/** Shared back used by same-back. */
 	sharedBack: CardImageAsset | null;
 	backScale: number;

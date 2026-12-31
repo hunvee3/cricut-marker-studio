@@ -4,7 +4,7 @@ import { Box, CssBaseline, Switch, Tab, Tabs, ThemeProvider, ToggleButton, Toggl
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import { useEffect, useMemo } from 'react';
-import logo from './assets/pnp-mate-logo.jpg';
+import logo from './assets/pnp-studio-logo.svg';
 import { useI18n } from './i18n/useI18n';
 import { useActiveTabAtom, type WorkspaceTab } from './store/atoms/projectAtoms';
 import { useColorModeAtom } from './store/atoms/preferencesAtom';

@@ -274,7 +274,9 @@ const drawPlacement = (
 	);
 	const rotationDeg = placement.draw.rotationDeg;
 	const needsTransform =
-		placement.mirrorX || Math.abs(rotationDeg) > 1e-6;
+		placement.mirrorX ||
+		placement.mirrorY ||
+		Math.abs(rotationDeg) > 1e-6;
 	const expand = bleedMode === 'expand' && placement.bleedMm > 0;
 
 	page.pushOperators(pushGraphicsState());
@@ -282,6 +284,7 @@ const drawPlacement = (
 	if (needsTransform) {
 		page.pushOperators(translate(cx, cy));
 		if (placement.mirrorX) page.pushOperators(scale(-1, 1));
+		if (placement.mirrorY) page.pushOperators(scale(1, -1));
 		// Layout rotation is clockwise in Y-down space; PDF rotate is CCW in Y-up.
 		if (Math.abs(rotationDeg) > 1e-6) {
 			page.pushOperators(rotateDegrees(-rotationDeg));

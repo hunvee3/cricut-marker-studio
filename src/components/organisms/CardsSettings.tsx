@@ -28,6 +28,14 @@ const TAB_TITLE_KEYS: Record<CardsSectionTab, MessageKey> = {
 	cutter: 'imageCutter',
 };
 
+const TAB_TONES = {
+	size: accents.main,
+	print: accents.cut,
+	marks: accents.cut,
+	align: accents.printerEven,
+	cutter: accents.marker,
+} as const;
+
 const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 	const { t } = useI18n();
 	const [tab, setTab] = useState<CardsSectionTab>('size');
@@ -120,6 +128,7 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 				open={openTab !== null}
 				onClose={() => setOpenTab(null)}
 				fullWidth
+				tone={openTab ? TAB_TONES[openTab] : accents.main}
 				maxWidth={openTab === 'size' || openTab === 'cutter' ? 'lg' : 'sm'}
 				aria-labelledby="cards-config-dialog-title"
 				PaperProps={{
