@@ -76,7 +76,7 @@ function App() {
 							alignItems: 'center',
 							justifyContent: 'space-between',
 							gap: 1.5,
-							mb: { xs: 1, md: 1.5 },
+							mb: { xs: 0.75, md: 1 },
 						}}
 					>
 						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
