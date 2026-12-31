@@ -16,25 +16,11 @@ const VisuallyHiddenInput = styled('input')({
 
 type UploadButtonProps = {
   text: string;
+  accept?: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  /** When set, renders a plain button (used to open the in-app file browser). */
-  onClick?: () => void;
 };
 
-export default function UploadButton({text, onChange, onClick}: UploadButtonProps) {
-  if (onClick) {
-    return (
-      <Button
-        variant="outlined"
-        color="primary"
-        size="small"
-        startIcon={<CloudUploadIcon />}
-        onClick={onClick}
-      >
-        {text}
-      </Button>
-    );
-  }
+export default function UploadButton({text, accept, onChange}: UploadButtonProps) {
   return (
     <Button
       component="label"
@@ -48,8 +34,8 @@ export default function UploadButton({text, onChange, onClick}: UploadButtonProp
       {text}
       <VisuallyHiddenInput
         type="file"
+        accept={accept}
         onChange={onChange}
-        multiple
       />
     </Button>
   );

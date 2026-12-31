@@ -26,7 +26,6 @@ import {
 	type DocumentPaths,
 	type WorkspaceTab,
 } from '../store/atoms/projectAtoms';
-import { readLocalPdf } from './localFsApi';
 import { loadBookletSourceMeta } from './loadBookletSourceMeta';
 import { resetPreviewAids, resetPreviewSession } from './resetPreviewSession';
 import { looksLikeCmsprojArchive, packCmsproj, unpackCmsproj } from './projectArchive';
@@ -448,8 +447,8 @@ export const applyProject = async (
 ): Promise<ApplyResult> => {
 	const missing: ApplyResult['missing'] = [];
 
-	let mainFile = opened.files.main ?? null;
-	let markerFile = opened.files.marker ?? null;
+	const mainFile = opened.files.main ?? null;
+	const markerFile = opened.files.marker ?? null;
 	let bookletFile = opened.files.booklet ?? null;
 	const documents: DocumentPaths = opened.v1Documents ?? {
 		main: null,
@@ -458,24 +457,17 @@ export const applyProject = async (
 	};
 
 	if (opened.kind === 'v1') {
-		const load = async (role: string, p: string | null) => {
-			if (!p) return null;
-			try {
-				return await readLocalPdf(p);
-			} catch (err) {
-				missing.push({
-					role,
-					path: p,
-					reason: err instanceof Error ? err.message : 'unreadable',
-				});
-				return null;
-			}
+		const markMissing = (role: string, p: string | null) => {
+			if (!p) return;
+			missing.push({
+				role,
+				path: p,
+				reason: 'PDF must be re-selected',
+			});
 		};
-		[mainFile, markerFile, bookletFile] = await Promise.all([
-			load('Main PDF', documents.main),
-			load('Marker PDF', documents.marker),
-			load('Booklet PDF', documents.booklet),
-		]);
+		markMissing('Main PDF', documents.main);
+		markMissing('Marker PDF', documents.marker);
+		markMissing('Booklet PDF', documents.booklet);
 	}
 
 	if (opened.kind === 'v2') {
