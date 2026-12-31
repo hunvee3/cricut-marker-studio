@@ -56,7 +56,7 @@ All processing runs locally in the browser.
 
 Project files use the `.cmsproj` extension. Newly saved files are a compressed PNP Studio container (not a ZIP). The container stores `project.json` plus the original bytes of each loaded PDF (`main.pdf`, `marker.pdf`, `booklet.pdf` when present) and each Cards image. Compression is lossless: opened PDFs and card images match the files that were saved. Open restores those files, Cards deck and layout, and the other settings with no re-selection. Preview zoom and PDF opacities are not stored.
 
-On GitHub Pages the app is a static site: PDF picking uses the browser file dialog, and Open/Save use a browser file picker or download of the same self-contained `.cmsproj` file. Local `npm run dev` / `npm run preview` can still pick a disk path. Older version 1 path-only `.cmsproj` files still open: PDFs load from stored paths when the local file service can read them; otherwise the app asks you to re-select each missing PDF by name. Older ZIP `.cmsproj` files from earlier saves still open.
+PDF picking uses the browser file dialog. Open uses a browser file picker. Save uses `showSaveFilePicker` when the browser provides it, otherwise a download of the same self-contained `.cmsproj` file. Older version 1 path-only `.cmsproj` files still open: the app asks you to re-select each missing PDF by name. Older ZIP `.cmsproj` files from earlier saves still open.
 
 ## Getting started
 
