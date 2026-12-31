@@ -37,17 +37,37 @@ import markerPDFAtom from '../../store/atoms/markerPDFAtom';
 import bookletSourcePdfAtom from '../../store/atoms/bookletSourcePdfAtom';
 import cardsDeckAtom from '../../store/atoms/cardsDeckAtom';
 import cardsLayoutAtom from '../../store/atoms/cardsLayoutAtom';
+import imageCutterAtom from '../../store/atoms/imageCutterAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { arrayBufferBytes } from '../../helpers/arrayBufferBytes';
 
 type Notice = { severity: 'success' | 'warning' | 'error'; text: string };
 
-type SaveFilePickerWindow = Window & {
+type ProjectFilePickerWindow = Window & {
 	showSaveFilePicker?: (options: {
 		suggestedName?: string;
 		types?: { description: string; accept: Record<string, string[]> }[];
 	}) => Promise<FileSystemFileHandle>;
+	showOpenFilePicker?: (options: {
+		id?: string;
+		multiple?: boolean;
+		excludeAcceptAllOption?: boolean;
+		types?: { description: string; accept: Record<string, string[]> }[];
+	}) => Promise<FileSystemFileHandle[]>;
 };
+
+const PROJECT_OPEN_ACCEPT =
+	'.cmsproj,.CMSPROJ,application/octet-stream,application/json,*/*';
+
+const visuallyHiddenInputSx = {
+	position: 'fixed',
+	top: -1000,
+	left: 0,
+	width: 1,
+	height: 1,
+	opacity: 0,
+	overflow: 'hidden',
+} as const;
 
 const downloadBytes = (bytes: Uint8Array, fileName: string) => {
 	const blob = new Blob([arrayBufferBytes(bytes)], { type: 'application/octet-stream' });
@@ -83,6 +103,7 @@ const ProjectMenu = () => {
 	const bookletPdf = useAtomValue(bookletSourcePdfAtom);
 	const cardsDeck = useAtomValue(cardsDeckAtom);
 	const cardsLayout = useAtomValue(cardsLayoutAtom);
+	const imageCutter = useAtomValue(imageCutterAtom);
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [missing, setMissing] = useState<ApplyResult['missing']>([]);
@@ -97,7 +118,8 @@ const ProjectMenu = () => {
 			markerPdf ||
 			bookletPdf ||
 			cardsDeck.length > 0 ||
-			cardsLayout.sharedBack
+			cardsLayout.sharedBack ||
+			Boolean(imageCutter.source)
 	);
 
 	const closeMenu = () => setMenuAnchor(null);
@@ -144,7 +166,7 @@ const ProjectMenu = () => {
 		setBusy(true);
 		try {
 			const suggestedName = projectFileName(meta.name);
-			const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
+			const picker = (window as ProjectFilePickerWindow).showSaveFilePicker;
 			if (picker) {
 				try {
 					const handle = await picker({
@@ -197,6 +219,32 @@ const ProjectMenu = () => {
 	};
 
 	const handleOpen = () => {
+		const picker = (window as ProjectFilePickerWindow).showOpenFilePicker;
+		if (picker) {
+			void (async () => {
+				try {
+					const [handle] = await picker({
+						id: 'pnp-studio-project',
+						multiple: false,
+						excludeAcceptAllOption: false,
+						types: [
+							{
+								description: t('projectFileDescription'),
+								accept: {
+									'application/octet-stream': ['.cmsproj', '.CMSPROJ'],
+								},
+							},
+						],
+					});
+					if (!handle) return;
+					await handleBrowserOpen(await handle.getFile());
+				} catch (err) {
+					if (err instanceof DOMException && err.name === 'AbortError') return;
+					openInputRef.current?.click();
+				}
+			})();
+			return;
+		}
 		openInputRef.current?.click();
 	};
 
@@ -293,7 +341,13 @@ const ProjectMenu = () => {
 						</ListItemIcon>
 						<ListItemText>{t('newProject')}</ListItemText>
 					</MenuItem>
-					<MenuItem onClick={() => runMenuAction(handleOpen)} disabled={busy}>
+					<MenuItem
+						onClick={() => {
+							handleOpen();
+							closeMenu();
+						}}
+						disabled={busy}
+					>
 						<ListItemIcon>
 							<FolderOpenOutlinedIcon fontSize="small" />
 						</ListItemIcon>
@@ -317,8 +371,10 @@ const ProjectMenu = () => {
 			<input
 				ref={openInputRef}
 				type="file"
-				accept=".cmsproj,application/octet-stream,application/json"
-				hidden
+				accept={PROJECT_OPEN_ACCEPT}
+				aria-hidden="true"
+				tabIndex={-1}
+				style={visuallyHiddenInputSx}
 				onChange={(e) => {
 					const file = e.target.files?.[0];
 					e.target.value = '';
@@ -329,7 +385,9 @@ const ProjectMenu = () => {
 				ref={reselectInputRef}
 				type="file"
 				accept="application/pdf,.pdf"
-				hidden
+				aria-hidden="true"
+				tabIndex={-1}
+				style={visuallyHiddenInputSx}
 				onChange={(e) => {
 					const file = e.target.files?.[0];
 					const role = reselectRoleRef.current;

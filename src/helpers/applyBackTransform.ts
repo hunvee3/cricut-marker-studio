@@ -106,3 +106,24 @@ export const mirrorBackSlotsForLongEdge = (
 	}
 	return mirrored;
 };
+
+/**
+ * Reverse rows of a row-major slot list.
+ *
+ * Short-edge duplex flips the sheet top-to-bottom, so the front card in the
+ * top row lands on the bottom row of the back page. Incomplete last rows stay
+ * together and move as a group. `cols < 1` returns a shallow copy.
+ */
+export const mirrorBackSlotsForShortEdge = (
+	slots: readonly CardSlotRect[],
+	cols: number
+): CardSlotRect[] => {
+	const columnCount = Math.floor(finiteOr(cols, 0));
+	if (columnCount < 1) return slots.slice();
+
+	const rows: CardSlotRect[][] = [];
+	for (let start = 0; start < slots.length; start += columnCount) {
+		rows.push(slots.slice(start, start + columnCount));
+	}
+	return rows.reverse().flat();
+};

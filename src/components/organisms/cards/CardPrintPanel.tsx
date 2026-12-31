@@ -5,6 +5,8 @@ import {
 	Stack,
 	Switch,
 	TextField,
+	ToggleButton,
+	ToggleButtonGroup,
 } from '@mui/material';
 import CropFreeOutlinedIcon from '@mui/icons-material/CropFreeOutlined';
 import { useEffect, useState } from 'react';
@@ -14,10 +16,13 @@ import CardsPanelSection from './CardsPanelSection';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
 import { DEFAULT_CARDS_LAYOUT } from '../../../cards/defaults';
-import type { CardBleedMode } from '../../../cards/types';
+import type { CardBleedMode, DuplexFlip } from '../../../cards/types';
 import { finiteOr, nonNegativeMm, sizeForPreset } from '../../../helpers/cardSizes';
 import { computeCardGrid } from '../../../helpers/computeCardGrid';
-import { normalizeCardBleedMode } from '../../../helpers/composeCardsSheets';
+import {
+	normalizeCardBleedMode,
+	normalizeDuplexFlip,
+} from '../../../helpers/composeCardsSheets';
 import { useI18n } from '../../../i18n/useI18n';
 import type { MessageKey } from '../../../i18n/messages';
 
@@ -147,6 +152,10 @@ const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
 		setLayout((prev) => ({ ...prev, bleedMode }));
 	};
 
+	const handleDuplexFlip = (duplexFlip: DuplexFlip) => {
+		setLayout((prev) => ({ ...prev, duplexFlip }));
+	};
+
 	const commitColor = (raw: string) => {
 		const fallback = normalizeHexColor(
 			layout.backgroundColor,
@@ -245,6 +254,33 @@ const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
 						))}
 					</TextField>
 				</FieldWithHelp>
+
+				<Box>
+					<HelpLabel
+						label={t('duplexFlip')}
+						help={t('cardsDuplexFlipHelp')}
+					/>
+					<ToggleButtonGroup
+						exclusive
+						size="small"
+						fullWidth
+						value={normalizeDuplexFlip(layout.duplexFlip)}
+						onChange={(_, next: DuplexFlip | null) => {
+							if (next) handleDuplexFlip(next);
+						}}
+						sx={{ mt: 0.75 }}
+					>
+						<ToggleButton value="long-edge">
+							<HelpLabel label={t('longEdge')} help={t('cardsLongEdgeHelp')} />
+						</ToggleButton>
+						<ToggleButton value="short-edge">
+							<HelpLabel label={t('shortEdge')} help={t('cardsShortEdgeHelp')} />
+						</ToggleButton>
+						<ToggleButton value="none">
+							<HelpLabel label={t('noFlip')} help={t('cardsNoFlipHelp')} />
+						</ToggleButton>
+					</ToggleButtonGroup>
+				</Box>
 
 				<FormControlLabel
 					sx={{

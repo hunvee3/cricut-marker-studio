@@ -141,6 +141,7 @@ const CardsWorkspace = () => {
 				open={previewOpen}
 				onClose={() => setPreviewOpen(false)}
 				fullWidth
+				tone={accents.preview}
 				maxWidth="xl"
 				aria-labelledby="cards-sheet-preview-title"
 				PaperProps={{

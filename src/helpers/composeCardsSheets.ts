@@ -5,10 +5,12 @@ import type {
 	CardSlotRect,
 	CardsLayoutSettings,
 	CardsPageLayout,
+	DuplexFlip,
 } from '../cards/types';
 import {
 	applyBackTransform,
 	mirrorBackSlotsForLongEdge,
+	mirrorBackSlotsForShortEdge,
 	type TransformedBackRect,
 } from './applyBackTransform';
 import { nonNegativeMm } from './cardSizes';
@@ -34,6 +36,7 @@ export type CardsSheetPlacement = {
 	bleedMm: number;
 	asset: CardImageAsset | null;
 	mirrorX: boolean;
+	mirrorY: boolean;
 	/** Full trim-plus-bleed box used to place the artwork. */
 	fitBox: CardSlotRect;
 	/** Visible bleed box, limited so neighbouring cards do not overlap. */
@@ -209,6 +212,14 @@ export const isCardBleedMode = (value: string): value is CardBleedMode =>
 export const normalizeCardBleedMode = (value: unknown): CardBleedMode =>
 	typeof value === 'string' && isCardBleedMode(value) ? value : 'scale';
 
+const DUPLEX_FLIPS: readonly DuplexFlip[] = ['long-edge', 'short-edge', 'none'];
+
+export const isDuplexFlip = (value: string): value is DuplexFlip =>
+	DUPLEX_FLIPS.includes(value as DuplexFlip);
+
+export const normalizeDuplexFlip = (value: unknown): DuplexFlip =>
+	typeof value === 'string' && isDuplexFlip(value) ? value : 'long-edge';
+
 export const cssObjectFitForImageFit = (
 	fit: CardImageFit
 ): 'fill' | 'cover' | 'contain' => {
@@ -339,6 +350,7 @@ const placeFront = (
 	bleedMm,
 	asset,
 	mirrorX: false,
+	mirrorY: false,
 	fitBox: emptyBox(slot),
 	clipBox: emptyBox(slot),
 });
@@ -348,15 +360,19 @@ const placeDuplexBack = (
 	asset: CardImageAsset | null,
 	settings: CardsLayoutSettings,
 	bleedMm: number
-): CardsSheetPlacement => ({
-	trim: slot,
-	draw: applyBackTransform(slot, settings),
-	bleedMm,
-	asset,
-	mirrorX: true,
-	fitBox: emptyBox(slot),
-	clipBox: emptyBox(slot),
-});
+): CardsSheetPlacement => {
+	const flip = normalizeDuplexFlip(settings.duplexFlip);
+	return {
+		trim: slot,
+		draw: applyBackTransform(slot, settings),
+		bleedMm,
+		asset,
+		mirrorX: false,
+		mirrorY: flip === 'short-edge',
+		fitBox: emptyBox(slot),
+		clipBox: emptyBox(slot),
+	};
+};
 
 const placeGutterfoldBack = (
 	slot: CardSlotRect,
@@ -369,6 +385,7 @@ const placeGutterfoldBack = (
 	bleedMm,
 	asset,
 	mirrorX: false,
+	mirrorY: false,
 	fitBox: emptyBox(slot),
 	clipBox: emptyBox(slot),
 });
@@ -522,7 +539,13 @@ export const composeCardsSheets = (
 		if (!paired.usesBacks) return;
 
 		const cols = columnsForMirror(settings, page.slots);
-		const mirrored = mirrorBackSlotsForLongEdge(page.slots, cols);
+		const flip = normalizeDuplexFlip(settings.duplexFlip);
+		const mirrored =
+			flip === 'short-edge'
+				? mirrorBackSlotsForShortEdge(page.slots, cols)
+				: flip === 'none'
+					? page.slots.slice()
+					: mirrorBackSlotsForLongEdge(page.slots, cols);
 		const backPlacements = withBleedBoxes(
 			mirrored.map((slot, index) =>
 				placeDuplexBack(slot, faces[index]?.back ?? null, settings, bleedMm)

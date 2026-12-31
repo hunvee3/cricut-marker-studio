@@ -49,6 +49,7 @@ const clampPreviewZoom = (value: number): number =>
 const placementTransform = (placement: CardsSheetPlacement): string => {
 	const parts: string[] = [];
 	if (placement.mirrorX) parts.push('scaleX(-1)');
+	if (placement.mirrorY) parts.push('scaleY(-1)');
 	if (Math.abs(placement.draw.rotationDeg) > 1e-6) {
 		parts.push(`rotate(${placement.draw.rotationDeg}deg)`);
 	}

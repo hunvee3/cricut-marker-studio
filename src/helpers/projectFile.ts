@@ -47,6 +47,16 @@ import {
 	revokeCardsProjectUrls,
 	type SerializedCardsProject,
 } from './cardsProject';
+import imageCutterAtom from '../store/atoms/imageCutterAtom';
+import { createDefaultCutterSession } from '../cards/imageCutterDefaults';
+import type { CutterProjectState } from '../cards/imageCutterTypes';
+import {
+	buildCutterArchiveEntry,
+	parseCutterProject,
+	restoreCutterSession,
+	revokeCutterSession,
+	serializeCutterProject,
+} from './imageCutterProject';
 
 type Store = ReturnType<typeof createStore>;
 
@@ -91,6 +101,7 @@ export type ProjectFileV2 = {
 	};
 	settings: ProjectSettings;
 	cards?: SerializedCardsProject | null;
+	cutter?: CutterProjectState | null;
 };
 
 export type OpenedProject = {
@@ -107,6 +118,8 @@ export type OpenedProject = {
 	};
 	cards: SerializedCardsProject | null;
 	cardFiles: Map<string, File>;
+	cutter: CutterProjectState | null;
+	cutterEntries: Map<string, Uint8Array>;
 };
 
 const num = (v: unknown, fallback: number): number =>
@@ -214,9 +227,11 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 		store.get(cardsLayoutAtom),
 		store.get(cardsAdvancedSlotsAtom)
 	);
+	const cutterSession = store.get(imageCutterAtom);
 	const project = {
 		...buildProjectV2(store),
 		cards: cardsArchive.manifest,
+		cutter: serializeCutterProject(cutterSession),
 	};
 	const entries = [
 		{
@@ -243,6 +258,10 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 		});
 	}
 	entries.push(...cardsArchive.entries);
+	const cutterEntry = await buildCutterArchiveEntry(cutterSession);
+	if (cutterEntry) {
+		entries.push({ name: cutterEntry.name, data: arrayBufferBytes(cutterEntry.data) });
+	}
 	return packCmsproj(entries);
 };
 
@@ -282,6 +301,8 @@ const parseV1 = (text: string): OpenedProject => {
 		files: {},
 		cards: null,
 		cardFiles: new Map(),
+		cutter: null,
+		cutterEntries: new Map(),
 	};
 };
 
@@ -311,6 +332,7 @@ const parseV2Manifest = (text: string): ProjectFileV2 => {
 		},
 		settings: parseSettings(s, false),
 		cards: parseCardsProject(o.cards),
+		cutter: parseCutterProject(o.cutter),
 	};
 };
 
@@ -358,6 +380,8 @@ const openEmbeddedProject = (
 		},
 		cards,
 		cardFiles: cards ? loadCardImageFiles(cards, entries) : new Map(),
+		cutter: manifest.cutter ?? null,
+		cutterEntries: entries,
 	};
 };
 
@@ -386,6 +410,7 @@ const revokeExisting = (store: Store) => {
 	if (marker?.url) URL.revokeObjectURL(marker.url);
 	if (booklet?.url) URL.revokeObjectURL(booklet.url);
 	revokeCardsProjectUrls(store.get(cardsDeckAtom), store.get(cardsLayoutAtom).sharedBack);
+	revokeCutterSession(store.get(imageCutterAtom));
 };
 
 const applyCardsState = (
@@ -417,6 +442,7 @@ export const resetWorkspace = (store: Store) => {
 	store.set(bookletGapMmAtom, DEFAULT_BOOKLET_GAP_MM);
 	store.set(bookletContentHeightMmAtom, DEFAULT_BOOKLET_CONTENT_HEIGHT_MM);
 	applyCardsState(store, defaultCardsProjectState());
+	store.set(imageCutterAtom, createDefaultCutterSession());
 	store.set(activeTabAtom, 'cards');
 	store.set(projectMetaAtom, { name: untitledProjectName(), path: null });
 	resetPreviewSession(store);
@@ -535,6 +561,10 @@ export const applyProject = async (
 		opened.cards
 			? restoreCardsProject(opened.cards, opened.cardFiles)
 			: defaultCardsProjectState()
+	);
+	store.set(
+		imageCutterAtom,
+		await restoreCutterSession(opened.cutter, opened.cutterEntries)
 	);
 	store.set(activeTabAtom, opened.activeTab);
 	store.set(projectMetaAtom, { name: opened.name, path: projectPath });

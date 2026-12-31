@@ -25,6 +25,7 @@ import {
 	normalizeBackgroundColor,
 	normalizeCardBleedMode,
 	normalizeCardImageFit,
+	normalizeDuplexFlip,
 } from './composeCardsSheets';
 import {
 	DEFAULT_ADVANCED_SLOTS,
@@ -143,6 +144,7 @@ export const serializeCardsProject = (
 		cutMarkColor: normalizeCutMarkColor(layout.cutMarkColor),
 		layoutMode: layout.layoutMode,
 		duplexMode: layout.duplexMode,
+		duplexFlip: normalizeDuplexFlip(layout.duplexFlip),
 		sharedBack: serializeAsset(layout.sharedBack),
 		backScale: layout.backScale,
 		backRotationDeg: layout.backRotationDeg,
@@ -296,6 +298,7 @@ export const parseCardsProject = (value: unknown): SerializedCardsProject | null
 			cutMarkColor: normalizeCutMarkColor(layoutRaw.cutMarkColor),
 			layoutMode: parseLayoutMode(layoutRaw.layoutMode),
 			duplexMode: parseDuplexMode(layoutRaw.duplexMode),
+			duplexFlip: normalizeDuplexFlip(layoutRaw.duplexFlip),
 			sharedBack: parseAssetRef(layoutRaw.sharedBack),
 			...align,
 		},
