@@ -13,17 +13,19 @@ import CardSizePanel from './cards/CardSizePanel';
 import CardPrintPanel from './cards/CardPrintPanel';
 import CardCutMarksPanel from './cards/CardCutMarksPanel';
 import CardDuplexAlignPanel from './cards/CardDuplexAlignPanel';
+import CardImageCutterPanel from './cards/CardImageCutterPanel';
 import { useI18n } from '../../i18n/useI18n';
 import type { MessageKey } from '../../i18n/messages';
 import { accents, sectionCardSx } from '../../theme/accents';
 
-type CardsSectionTab = 'size' | 'print' | 'marks' | 'align';
+type CardsSectionTab = 'size' | 'print' | 'marks' | 'align' | 'cutter';
 
 const TAB_TITLE_KEYS: Record<CardsSectionTab, MessageKey> = {
 	size: 'sizeAndLayout',
 	print: 'print',
 	marks: 'cutMarks',
 	align: 'alignment',
+	cutter: 'imageCutter',
 };
 
 const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
@@ -86,6 +88,11 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 						value="align"
 						onClick={() => openSection('align')}
 					/>
+					<Tab
+						label={t('imageCutter')}
+						value="cutter"
+						onClick={() => openSection('cutter')}
+					/>
 				</Tabs>
 				{actions && (
 					<Box
@@ -113,11 +120,11 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 				open={openTab !== null}
 				onClose={() => setOpenTab(null)}
 				fullWidth
-				maxWidth={openTab === 'size' ? 'lg' : 'sm'}
+				maxWidth={openTab === 'size' || openTab === 'cutter' ? 'lg' : 'sm'}
 				aria-labelledby="cards-config-dialog-title"
 				PaperProps={{
 					sx:
-						openTab === 'size'
+						openTab === 'size' || openTab === 'cutter'
 							? {
 									width: { xs: '100%', md: 'min(1120px, calc(100% - 48px))' },
 									maxHeight: { xs: '100%', md: '92vh' },
@@ -131,7 +138,7 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 				<DialogContent
 					dividers
 					sx={
-						openTab === 'size'
+						openTab === 'size' || openTab === 'cutter'
 							? {
 									display: 'flex',
 									flexDirection: 'column',
@@ -144,6 +151,7 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 					{openTab === 'print' && <CardPrintPanel embedded />}
 					{openTab === 'marks' && <CardCutMarksPanel embedded />}
 					{openTab === 'align' && <CardDuplexAlignPanel embedded />}
+					{openTab === 'cutter' && <CardImageCutterPanel />}
 				</DialogContent>
 				<DialogActions>
 					<Button onClick={() => setOpenTab(null)}>{t('close')}</Button>

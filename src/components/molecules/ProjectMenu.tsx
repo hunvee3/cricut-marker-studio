@@ -37,6 +37,7 @@ import markerPDFAtom from '../../store/atoms/markerPDFAtom';
 import bookletSourcePdfAtom from '../../store/atoms/bookletSourcePdfAtom';
 import cardsDeckAtom from '../../store/atoms/cardsDeckAtom';
 import cardsLayoutAtom from '../../store/atoms/cardsLayoutAtom';
+import imageCutterAtom from '../../store/atoms/imageCutterAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { arrayBufferBytes } from '../../helpers/arrayBufferBytes';
 
@@ -83,6 +84,7 @@ const ProjectMenu = () => {
 	const bookletPdf = useAtomValue(bookletSourcePdfAtom);
 	const cardsDeck = useAtomValue(cardsDeckAtom);
 	const cardsLayout = useAtomValue(cardsLayoutAtom);
+	const imageCutter = useAtomValue(imageCutterAtom);
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [missing, setMissing] = useState<ApplyResult['missing']>([]);
@@ -97,7 +99,8 @@ const ProjectMenu = () => {
 			markerPdf ||
 			bookletPdf ||
 			cardsDeck.length > 0 ||
-			cardsLayout.sharedBack
+			cardsLayout.sharedBack ||
+			Boolean(imageCutter.source)
 	);
 
 	const closeMenu = () => setMenuAnchor(null);
