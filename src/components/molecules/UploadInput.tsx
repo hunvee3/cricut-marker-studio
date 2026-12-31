@@ -6,6 +6,7 @@ type UploadInputProps = {
 	buttonText: string;
 	inputLabel: string;
 	help?: string;
+	accept?: string;
 	onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
@@ -13,6 +14,7 @@ const UploadInput = ({
 	buttonText,
 	inputLabel,
 	help,
+	accept,
 	onChange,
 }: UploadInputProps) => {
 	return (
@@ -20,7 +22,7 @@ const UploadInput = ({
 			<Typography variant="subtitle2" component="span">
 				{help ? <HelpLabel label={inputLabel} help={help} /> : inputLabel}
 			</Typography>
-			<UploadButton text={buttonText} onChange={onChange} />
+			<UploadButton text={buttonText} accept={accept} onChange={onChange} />
 		</Stack>
 	);
 };

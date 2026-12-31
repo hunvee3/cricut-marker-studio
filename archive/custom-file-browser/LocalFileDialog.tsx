@@ -26,10 +26,10 @@ import {
 	ROOTS_DIR,
 	type LocalFsInfo,
 	type LocalFsListing,
-} from '../../helpers/localFsApi';
+} from './localFsApi';
 import { PROJECT_EXTENSION } from '../../helpers/projectFile';
 import { useI18n } from '../../i18n/useI18n';
-import AppDialog from './AppDialog';
+import AppDialog from '../../src/components/molecules/AppDialog';
 
 export type LocalFileDialogMode = 'pdf' | 'project-open' | 'project-save';
 

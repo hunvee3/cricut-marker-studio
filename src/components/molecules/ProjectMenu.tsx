@@ -19,12 +19,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import FieldWithHelp from '../atoms/FieldWithHelp';
 import AppDialog from './AppDialog';
-import LocalFileDialog, { type LocalFileDialogMode } from './LocalFileDialog';
-import {
-	pingLocalFs,
-	readLocalBytes,
-	writeLocalBytes,
-} from '../../helpers/localFsApi';
 import {
 	applyProject,
 	buildProjectBytes,
@@ -34,7 +28,6 @@ import {
 	type ApplyResult,
 } from '../../helpers/projectFile';
 import {
-	documentPathsAtom,
 	projectMetaAtom,
 	isUntitledProjectName,
 	untitledProjectName,
@@ -52,8 +45,6 @@ const actionButtonSx = {
 	px: { xs: 0.5, sm: 1.25 },
 	'& .MuiButton-startIcon': { mr: { xs: 0.25, sm: 0.75 } },
 } as const;
-
-const LAST_PROJECT_KEY = 'cms.lastProject';
 
 type Notice = { severity: 'success' | 'warning' | 'error'; text: string };
 
@@ -86,18 +77,14 @@ const ProjectMenu = () => {
 	const store = useStore();
 	const untitledName = t('untitledProject');
 	const [meta, setMeta] = useAtom(projectMetaAtom);
-	const paths = useAtomValue(documentPathsAtom);
 	const mainPdf = useAtomValue(mainPDFAtom);
 	const markerPdf = useAtomValue(markerPDFAtom);
 	const bookletPdf = useAtomValue(bookletSourcePdfAtom);
 	const cardsDeck = useAtomValue(cardsDeckAtom);
 	const cardsLayout = useAtomValue(cardsLayoutAtom);
-	const [available, setAvailable] = useState<boolean | null>(null);
-	const [dialog, setDialog] = useState<LocalFileDialogMode | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [missing, setMissing] = useState<ApplyResult['missing']>([]);
-	const restoredRef = useRef(false);
 	const openInputRef = useRef<HTMLInputElement>(null);
 	const reselectInputRef = useRef<HTMLInputElement>(null);
 	const reselectRoleRef = useRef<string | null>(null);
@@ -118,10 +105,6 @@ const ProjectMenu = () => {
 		});
 	}, [meta.name, setMeta, untitledName]);
 
-	const unsavedPaths =
-		available === true &&
-		((mainPdf && !paths.main) || (markerPdf && !paths.marker) || (bookletPdf && !paths.booklet));
-
 	const reportOpen = (
 		name: string,
 		missingFiles: ApplyResult['missing'],
@@ -138,17 +121,11 @@ const ProjectMenu = () => {
 		}
 	};
 
-	const openFromBytes = async (
-		bytes: Uint8Array,
-		projectPath: string | null,
-		silent = false
-	) => {
+	const openFromBytes = async (bytes: Uint8Array, silent = false) => {
 		setBusy(true);
 		try {
 			const opened = await parseProjectBytes(bytes);
-			const { missing: missingFiles } = await applyProject(store, opened, projectPath);
-			if (projectPath) localStorage.setItem(LAST_PROJECT_KEY, projectPath);
-			else localStorage.removeItem(LAST_PROJECT_KEY);
+			const { missing: missingFiles } = await applyProject(store, opened, null);
 			reportOpen(opened.name, missingFiles, silent);
 		} catch (err) {
 			if (!silent) {
@@ -157,42 +134,6 @@ const ProjectMenu = () => {
 					text: err instanceof Error ? err.message : t('couldNotOpenProject'),
 				});
 			}
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const openFromPath = async (projectPath: string, silent = false) => {
-		try {
-			const bytes = await readLocalBytes(projectPath);
-			await openFromBytes(bytes, projectPath, silent);
-		} catch (err) {
-			if (!silent) {
-				setNotice({
-					severity: 'error',
-					text: err instanceof Error ? err.message : t('couldNotOpenProject'),
-				});
-			}
-		}
-	};
-
-	const saveBytesLocally = async (projectPath: string) => {
-		setBusy(true);
-		try {
-			const bytes = await buildProjectBytes(store);
-			await writeLocalBytes(projectPath, bytes);
-			setMeta((prev) => ({ ...prev, path: projectPath }));
-			localStorage.setItem(LAST_PROJECT_KEY, projectPath);
-			const warn = unsavedPaths ? t('unsavedPdfPathsWarn') : '';
-			setNotice({
-				severity: warn ? 'warning' : 'success',
-				text: t('savedToPath', { path: projectPath, warn }),
-			});
-		} catch (err) {
-			setNotice({
-				severity: 'error',
-				text: err instanceof Error ? err.message : t('couldNotSaveProject'),
-			});
 		} finally {
 			setBusy(false);
 		}
@@ -242,54 +183,25 @@ const ProjectMenu = () => {
 		}
 	};
 
-	useEffect(() => {
-		let cancelled = false;
-		void pingLocalFs().then((info) => {
-			if (cancelled) return;
-			setAvailable(Boolean(info));
-			const last = localStorage.getItem(LAST_PROJECT_KEY);
-			if (info && last && !restoredRef.current) {
-				restoredRef.current = true;
-				void openFromPath(last, true);
-			}
-		});
-		return () => {
-			cancelled = true;
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
-
 	const handleNew = () => {
 		if (hasWork && !window.confirm(t('newProjectConfirm'))) return;
 		resetWorkspace(store);
-		localStorage.removeItem(LAST_PROJECT_KEY);
 		setMissing([]);
 	};
 
 	const handleOpen = () => {
-		if (available) setDialog('project-open');
-		else openInputRef.current?.click();
+		openInputRef.current?.click();
 	};
 
 	const handleSave = () => {
-		if (available) {
-			if (meta.path) void saveBytesLocally(meta.path);
-			else setDialog('project-save');
-			return;
-		}
 		void saveBytesInBrowser();
-	};
-
-	const handleSaveAs = () => {
-		if (available) setDialog('project-save');
-		else void saveBytesInBrowser();
 	};
 
 	const handleBrowserOpen = async (file: File | undefined) => {
 		if (!file) return;
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
-			await openFromBytes(bytes, null);
+			await openFromBytes(bytes);
 		} catch (err) {
 			setNotice({
 				severity: 'error',
@@ -385,7 +297,7 @@ const ProjectMenu = () => {
 					<Button
 						size="small"
 						startIcon={<SaveAsOutlinedIcon />}
-						onClick={handleSaveAs}
+						onClick={handleSave}
 						disabled={busy}
 						sx={actionButtonSx}
 					>
@@ -393,11 +305,9 @@ const ProjectMenu = () => {
 					</Button>
 				</Box>
 			</Box>
-			{available === false && (
-				<Alert severity="info" sx={{ mb: 1.25, py: 0.25 }}>
-					{t('saveDownloadsHint')}
-				</Alert>
-			)}
+			<Alert severity="info" sx={{ mb: 1.25, py: 0.25 }}>
+				{t('saveDownloadsHint')}
+			</Alert>
 			<input
 				ref={openInputRef}
 				type="file"
@@ -427,18 +337,6 @@ const ProjectMenu = () => {
 							});
 						});
 					}
-				}}
-			/>
-			<LocalFileDialog
-				open={dialog !== null}
-				mode={dialog ?? 'project-open'}
-				defaultFileName={meta.name}
-				onClose={() => setDialog(null)}
-				onSelect={(p) => {
-					const mode = dialog;
-					setDialog(null);
-					if (mode === 'project-save') void saveBytesLocally(p);
-					else void openFromPath(p);
 				}}
 			/>
 			<AppDialog open={missing.length > 0} onClose={() => setMissing([])}>
