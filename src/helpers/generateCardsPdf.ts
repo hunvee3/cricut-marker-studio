@@ -35,6 +35,7 @@ import {
 	type CardsSheetPlacement,
 } from './composeCardsSheets';
 import { mmToPdfPoints } from './mmToPdfPoints';
+import type { PageSize } from './pageSize';
 
 export type CardsGenerateProgress = (percent: number) => void;
 
@@ -408,10 +409,11 @@ const generateCardsPdf = async (
 	deck: CardDeckItem[],
 	layout: CardsLayoutSettings,
 	advancedSlots?: readonly CardSlotRect[],
-	onProgress?: CardsGenerateProgress
+	onProgress?: CardsGenerateProgress,
+	pageSize: PageSize = 'A4'
 ): Promise<string> => {
 	onProgress?.(6);
-	const composition = composeCardsSheets(deck, layout, advancedSlots);
+	const composition = composeCardsSheets(deck, layout, advancedSlots, pageSize);
 	if (composition.frontCount <= 0) {
 		throw new Error(
 			'Add at least one card with copies greater than 0 before generating.'

@@ -4,6 +4,7 @@ import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom'
 import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentHeightMmAtom';
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import { computeBookletLayout } from '../../helpers/computeBookletLayout';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import {
 	buildBookletImposition,
 	slotsForSheetSide,
@@ -36,6 +37,7 @@ const BookletSheetPreview = () => {
 	const [source] = useBookletSourcePdfAtom();
 	const [contentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm] = useBookletGapMmAtom();
+	const [pageSize] = usePageSizeAtom();
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const [leftLayer, setLeftLayer] = useState<PageLayer | null>(null);
 	const [rightLayer, setRightLayer] = useState<PageLayer | null>(null);
@@ -49,8 +51,9 @@ const BookletSheetPreview = () => {
 			gapMm,
 			sourcePageWidthPt: source.pageWidthPt,
 			sourcePageHeightPt: source.pageHeightPt,
+			pageSize,
 		});
-	}, [source, contentHeightMm, gapMm]);
+	}, [source, contentHeightMm, gapMm, pageSize]);
 
 	const viewportWidth = useElementWidth(viewportRef, Boolean(source && layout));
 

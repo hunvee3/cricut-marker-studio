@@ -1,6 +1,4 @@
 import {
-	A4_PORTRAIT_HEIGHT_MM,
-	A4_PORTRAIT_WIDTH_MM,
 	EURO_HEIGHT_MM,
 	EURO_WIDTH_MM,
 	POKER_HEIGHT_MM,
@@ -19,6 +17,7 @@ import {
 	sizeForPreset,
 } from './cardSizes';
 import { computeCardGrid, maxCardsAlongAxis } from './computeCardGrid';
+import { getPortraitPageMm, type PageSize } from './pageSize';
 
 export type CardsAdvancedSlot = CardSlotRect & { id: string };
 
@@ -38,12 +37,6 @@ export const DEFAULT_ADVANCED_SLOTS: CardsAdvancedSlot[] = [
 		heightMm: EURO_HEIGHT_MM,
 	},
 ];
-
-const PAGE: CardsPageLayout = {
-	pageWidthMm: A4_PORTRAIT_WIDTH_MM,
-	pageHeightMm: A4_PORTRAIT_HEIGHT_MM,
-	slots: [],
-};
 
 let advancedSlotsCache: CardSlotRect[] = DEFAULT_ADVANCED_SLOTS.map(toSlotRect);
 
@@ -90,7 +83,8 @@ const resolvedSpacing = (settings: CardsLayoutSettings) => ({
 });
 
 export const resolvedGridCounts = (
-	settings: CardsLayoutSettings
+	settings: CardsLayoutSettings,
+	pageSize: PageSize = 'A4'
 ): { rows: number; cols: number } => {
 	const size = resolvedCardSize(settings);
 	const spacing = resolvedSpacing(settings);
@@ -102,6 +96,7 @@ export const resolvedGridCounts = (
 			marginMm: spacing.marginMm,
 			gapXMm: spacing.gapXMm,
 			gapYMm: spacing.gapYMm,
+			pageSize,
 		});
 	}
 	return {
@@ -118,18 +113,19 @@ export type GutterfoldRowsResult = {
 };
 
 export const resolveGutterfoldRows = (
-	settings: CardsLayoutSettings
+	settings: CardsLayoutSettings,
+	pageSize: PageSize = 'A4'
 ): GutterfoldRowsResult => {
 	const size = resolvedCardSize(settings);
 	const spacing = resolvedSpacing(settings);
 	const maxRows = maxCardsAlongAxis(
-		A4_PORTRAIT_HEIGHT_MM,
+		getPortraitPageMm(pageSize).height,
 		size.heightMm,
 		spacing.bleedMm,
 		spacing.marginMm,
 		spacing.gapYMm
 	);
-	const requestedRows = resolvedGridCounts(settings).rows;
+	const requestedRows = resolvedGridCounts(settings, pageSize).rows;
 
 	if (maxRows < 2) {
 		return {
@@ -183,14 +179,16 @@ const gridSlots = (
 	bleedMm: number,
 	gapXMm: number,
 	gapYMm: number,
-	marginMm: number
+	marginMm: number,
+	pageSize: PageSize = 'A4'
 ): CardSlotRect[] => {
 	if (rows <= 0 || cols <= 0) return [];
 
+	const dims = getPortraitPageMm(pageSize);
 	const occupiedW = occupiedSize(cols, cardWidthMm, bleedMm, gapXMm);
 	const occupiedH = occupiedSize(rows, cardHeightMm, bleedMm, gapYMm);
-	const usableW = Math.max(0, A4_PORTRAIT_WIDTH_MM - 2 * marginMm);
-	const usableH = Math.max(0, A4_PORTRAIT_HEIGHT_MM - 2 * marginMm);
+	const usableW = Math.max(0, dims.width - 2 * marginMm);
+	const usableH = Math.max(0, dims.height - 2 * marginMm);
 	const originX = marginMm + centeredOrigin(usableW, occupiedW) + bleedMm;
 	const originY = marginMm + centeredOrigin(usableH, occupiedH) + bleedMm;
 	const slots: CardSlotRect[] = [];
@@ -209,11 +207,14 @@ const gridSlots = (
 	return slots;
 };
 
-const gutterfoldSlots = (settings: CardsLayoutSettings): CardSlotRect[] => {
+const gutterfoldSlots = (
+	settings: CardsLayoutSettings,
+	pageSize: PageSize = 'A4'
+): CardSlotRect[] => {
 	const size = resolvedCardSize(settings);
 	const spacing = resolvedSpacing(settings);
-	const { cols } = resolvedGridCounts(settings);
-	const { rows } = resolveGutterfoldRows(settings);
+	const { cols } = resolvedGridCounts(settings, pageSize);
+	const { rows } = resolveGutterfoldRows(settings, pageSize);
 	const all = gridSlots(
 		rows,
 		cols,
@@ -222,7 +223,8 @@ const gutterfoldSlots = (settings: CardsLayoutSettings): CardSlotRect[] => {
 		spacing.bleedMm,
 		spacing.gapXMm,
 		spacing.gapYMm,
-		spacing.marginMm
+		spacing.marginMm,
+		pageSize
 	);
 	if (all.length === 0) return [];
 
@@ -242,7 +244,10 @@ const gutterfoldSlots = (settings: CardsLayoutSettings): CardSlotRect[] => {
 	return [...fronts, ...backs];
 };
 
-const stackedSlot = (settings: CardsLayoutSettings): CardSlotRect[] => {
+const stackedSlot = (
+	settings: CardsLayoutSettings,
+	pageSize: PageSize = 'A4'
+): CardSlotRect[] => {
 	const size = resolvedCardSize(settings);
 	const spacing = resolvedSpacing(settings);
 	return gridSlots(
@@ -253,7 +258,8 @@ const stackedSlot = (settings: CardsLayoutSettings): CardSlotRect[] => {
 		spacing.bleedMm,
 		spacing.gapXMm,
 		spacing.gapYMm,
-		spacing.marginMm
+		spacing.marginMm,
+		pageSize
 	);
 };
 
@@ -272,20 +278,21 @@ const advancedSlotsForLayout = (
 
 const firstPageSlots = (
 	settings: CardsLayoutSettings,
-	advancedSlots?: readonly CardSlotRect[]
+	advancedSlots?: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
 ): CardSlotRect[] => {
 	switch (settings.layoutMode) {
 		case 'gutterfold':
-			return gutterfoldSlots(settings);
+			return gutterfoldSlots(settings, pageSize);
 		case 'stacked':
-			return stackedSlot(settings);
+			return stackedSlot(settings, pageSize);
 		case 'advanced':
 			return advancedSlotsForLayout(advancedSlots);
 		case 'grid':
 		default: {
 			const size = resolvedCardSize(settings);
 			const spacing = resolvedSpacing(settings);
-			const { rows, cols } = resolvedGridCounts(settings);
+			const { rows, cols } = resolvedGridCounts(settings, pageSize);
 			return gridSlots(
 				rows,
 				cols,
@@ -294,7 +301,8 @@ const firstPageSlots = (
 				spacing.bleedMm,
 				spacing.gapXMm,
 				spacing.gapYMm,
-				spacing.marginMm
+				spacing.marginMm,
+				pageSize
 			);
 		}
 	}
@@ -318,24 +326,37 @@ const pageCountFor = (cardCount: number, perPage: number): number => {
 	return Math.ceil(faces / perPage);
 };
 
-const pageWithSlots = (slots: CardSlotRect[]): CardsPageLayout => ({
-	...PAGE,
-	slots,
-});
+const pageWithSlots = (
+	slots: CardSlotRect[],
+	pageSize: PageSize = 'A4'
+): CardsPageLayout => {
+	const dims = getPortraitPageMm(pageSize);
+	return {
+		pageWidthMm: dims.width,
+		pageHeightMm: dims.height,
+		slots,
+	};
+};
 
 /** First A4 page of slot rectangles for the current layout mode. */
 export const computeCardsLayout = (
 	settings: CardsLayoutSettings,
-	advancedSlots?: readonly CardSlotRect[]
-): CardsPageLayout => pageWithSlots(firstPageSlots(settings, advancedSlots));
+	advancedSlots?: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
+): CardsPageLayout =>
+	pageWithSlots(firstPageSlots(settings, advancedSlots, pageSize), pageSize);
 
 /** Every A4 page needed for `cardCount` printable faces. */
 export const computeCardsLayoutPages = (
 	settings: CardsLayoutSettings,
 	cardCount: number,
-	advancedSlots?: readonly CardSlotRect[]
+	advancedSlots?: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
 ): CardsPageLayout[] => {
-	const first = pageWithSlots(firstPageSlots(settings, advancedSlots));
+	const first = pageWithSlots(
+		firstPageSlots(settings, advancedSlots, pageSize),
+		pageSize
+	);
 	const perPage = facesPerPage(settings, first);
 	const pages = pageCountFor(cardCount, perPage);
 	return Array.from({ length: pages }, () => ({

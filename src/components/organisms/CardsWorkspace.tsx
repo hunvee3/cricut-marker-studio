@@ -17,6 +17,7 @@ import { accents, sectionCardSx } from '../../theme/accents';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
 import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import generateCardsPdf from '../../helpers/generateCardsPdf';
 import { useI18n } from '../../i18n/useI18n';
 
@@ -25,6 +26,7 @@ const CardsWorkspace = () => {
 	const [deck] = useCardsDeckAtom();
 	const [layout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const [previewOpen, setPreviewOpen] = useState(false);
@@ -39,7 +41,8 @@ const CardsWorkspace = () => {
 				deck,
 				layout,
 				advancedSlots,
-				setProgress
+				setProgress,
+				pageSize
 			);
 			window.open(outputUrl, '_blank');
 		} catch (error) {
@@ -163,7 +166,7 @@ const CardsWorkspace = () => {
 						overflow: 'hidden',
 					}}
 				>
-					<CardsSheetPreview />
+					<CardsSheetPreview pageSize={pageSize} />
 				</DialogContent>
 				<DialogActions>
 					<Button onClick={() => setPreviewOpen(false)}>{t('close')}</Button>
