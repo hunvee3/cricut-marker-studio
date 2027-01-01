@@ -332,7 +332,7 @@ const gutterfoldBackDraw = (
 	settings: CardsLayoutSettings,
 	cardRotationDeg: QuarterTurn
 ): TransformedBackRect => {
-	const r = normalizeQuarterTurn((540 - cardRotationDeg) % 360);
+	const r = normalizeQuarterTurn((cardRotationDeg + 180) % 360);
 	const aligned = applyBackTransform(slot, settings);
 	return {
 		...aligned,
@@ -408,7 +408,7 @@ const placeGutterfoldBack = (
 		mirrorY: false,
 		fitBox: emptyBox(slot),
 		clipBox: emptyBox(slot),
-		cardRotationDeg: normalizeQuarterTurn((540 - r) % 360),
+		cardRotationDeg: normalizeQuarterTurn((r + 180) % 360),
 	};
 };
 
