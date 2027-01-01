@@ -3,6 +3,7 @@ import {
 	createDefaultCutterSession,
 	cutterArchiveEntry,
 	DEFAULT_CUTTER_SETTINGS,
+	DEFAULT_CUTTER_DPI,
 } from '../cards/imageCutterDefaults';
 import type {
 	CutterCell,
@@ -100,6 +101,7 @@ export const parseCutterProject = (value: unknown): CutterProjectState | null =>
 				previewPage: Math.max(1, Math.round(num(item.previewPage, 1))),
 				cutFrom: Math.max(1, Math.round(num(item.cutFrom, 1))),
 				cutTo: Math.max(1, Math.round(num(item.cutTo, 1))),
+				...(typeof item.dpi === 'number' && Number.isFinite(item.dpi) && item.dpi > 0 ? { dpi: item.dpi } : {}),
 			};
 		}
 	}
@@ -135,6 +137,7 @@ export const serializeCutterProject = (
 				previewPage: session.source.previewPage,
 				cutFrom: session.source.cutFrom,
 				cutTo: session.source.cutTo,
+				...(session.source.mimeType === 'application/pdf' && session.source.dpi !== DEFAULT_CUTTER_DPI ? { dpi: session.source.dpi } : {}),
 			}
 		: null,
 });
@@ -151,7 +154,8 @@ export const buildCutterArchiveEntry = async (
 
 export const restoreCutterSession = async (
 	saved: CutterProjectState | null,
-	entries: Map<string, Uint8Array>
+	entries: Map<string, Uint8Array>,
+	fallbackDpi: number = DEFAULT_CUTTER_DPI
 ): Promise<ImageCutterSession> => {
 	if (!saved) return createDefaultCutterSession();
 	const session: ImageCutterSession = {
@@ -179,7 +183,26 @@ export const restoreCutterSession = async (
 		previewPage: clampCutterPage(saved.source.previewPage, Number.MAX_SAFE_INTEGER),
 		cutFrom: saved.source.cutFrom,
 		cutTo: saved.source.cutTo,
-	});
+	}, fallbackDpi);
+	if (session.source.mimeType === 'application/pdf') {
+		const restored = session.source;
+		const savedDpi = saved.source.dpi ?? DEFAULT_CUTTER_DPI;
+		if (savedDpi !== restored.dpi) {
+			const ratio = restored.dpi / savedDpi;
+			const clamp = (value: number, max: number) => Math.min(max, Math.max(0, Math.round(value)));
+			session.lines = session.lines.map((line) => ({
+				...line,
+				positionPx: clamp(line.positionPx * ratio, line.orientation === 'horizontal' ? restored.pixelHeight : restored.pixelWidth),
+			}));
+			session.cells = session.cells.map((cell) => {
+				const x = clamp(cell.xPx * ratio, restored.pixelWidth);
+				const y = clamp(cell.yPx * ratio, restored.pixelHeight);
+				const right = clamp((cell.xPx + cell.widthPx) * ratio, restored.pixelWidth);
+				const bottom = clamp((cell.yPx + cell.heightPx) * ratio, restored.pixelHeight);
+				return { ...cell, xPx: x, yPx: y, widthPx: right - x, heightPx: bottom - y };
+			});
+		}
+	}
 	return session;
 };
 
