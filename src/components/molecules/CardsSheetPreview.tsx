@@ -24,14 +24,17 @@ import {
 	type CardsSheetPlacement,
 } from '../../helpers/composeCardsSheets';
 import {
+	rotatedPlacementGeometry,
+	type ExpandBleedInsets,
 	buildCardBleedStripUrls,
 	expandBleedInsets,
 	type CardBleedStripUrls,
 } from '../../helpers/cardBleedStrips';
+import { normalizeQuarterTurn } from '../../helpers/quarterTurn';
 import { CUT_MARK_STROKE_MM } from '../../helpers/cardCutMarks';
 import { getPortraitPageMm, type PageSize } from '../../helpers/pageSize';
 import { useElementSize } from '../../hooks/useElementWidth';
-import type { CardBleedMode } from '../../cards/types';
+import type { CardBleedMode, CardSlotRect } from '../../cards/types';
 import { useI18n } from '../../i18n/useI18n';
 
 /** MUI `sx` treats bare numbers as theme spacing — always pass CSS pixels as strings. */
@@ -88,15 +91,26 @@ const ExpandPlacementArt = ({
 	scale,
 	objectFit,
 	strips,
+	rotated = false,
 }: {
 	placement: CardsSheetPlacement;
 	scale: number;
 	objectFit: 'fill' | 'cover' | 'contain';
 	strips: CardBleedStripUrls | undefined;
+	rotated?: boolean;
 }) => {
 	const clip = placement.clipBox;
-	const draw = placement.draw;
-	const insets = expandBleedInsets(draw, clip);
+	let draw: CardSlotRect;
+	let insets: ExpandBleedInsets;
+
+	if (rotated) {
+		const geom = rotatedPlacementGeometry(placement);
+		draw = geom.draw;
+		insets = geom.insets;
+	} else {
+		draw = placement.draw;
+		insets = expandBleedInsets(draw, clip);
+	}
 	const drawLeft = (draw.xMm - clip.xMm) * scale;
 	const drawTop = (draw.yMm - clip.yMm) * scale;
 	const drawW = draw.widthMm * scale;
@@ -202,12 +216,14 @@ const SheetPage = ({
 	objectFit,
 	bleedMode,
 	stripsByAsset,
+	rotated = false,
 }: {
 	page: CardsComposedPage;
 	scale: number;
 	objectFit: 'fill' | 'cover' | 'contain';
 	bleedMode: CardBleedMode;
 	stripsByAsset: Map<string, CardBleedStripUrls>;
+	rotated?: boolean;
 }) => {
 	const cssW = page.pageWidthMm * scale;
 	const cssH = page.pageHeightMm * scale;
@@ -230,7 +246,7 @@ const SheetPage = ({
 		>
 			{page.placements.map((placement, index) => {
 				const clip = placement.clipBox;
-				const fit = placement.fitBox;
+				const fit = rotated ? rotatedPlacementGeometry(placement).fitBox : placement.fitBox;
 				const transform = placementTransform(placement);
 				const originX =
 					(placement.draw.xMm + placement.draw.widthMm / 2 - clip.xMm) *
@@ -268,6 +284,7 @@ const SheetPage = ({
 											? stripsByAsset.get(placement.asset.id)
 											: undefined
 									}
+									rotated={rotated}
 								/>
 							</Box>
 						) : (
@@ -404,6 +421,7 @@ const CardsSheetPreview = ({ pageSize }: { pageSize?: PageSize } = {}) => {
 	const viewportSize = useElementSize(viewportRef, empty);
 	const bleedMode = normalizeCardBleedMode(layout.bleedMode);
 	const imageFit = normalizeCardImageFit(layout.imageFit);
+	const rotated = normalizeQuarterTurn(layout.cardRotation) !== 0;
 
 	const firstFront = composition.pages.find(
 		(page) => page.sheetIndex === 0 && page.side !== 'back'
@@ -686,6 +704,7 @@ const CardsSheetPreview = ({ pageSize }: { pageSize?: PageSize } = {}) => {
 							objectFit={cssObjectFitForImageFit(imageFit)}
 							bleedMode={bleedMode}
 							stripsByAsset={stripsByAsset}
+							rotated={rotated}
 						/>
 					</Box>
 				) : (
