@@ -34,6 +34,7 @@ import {
 	type CardsAdvancedSlot,
 } from './computeCardsLayout';
 import { normalizeDuplexMode } from './pairCardFaces';
+import { normalizeQuarterTurn } from './quarterTurn';
 import { arrayBufferBytes } from './arrayBufferBytes';
 
 export type SerializedCardAsset = {
@@ -131,6 +132,7 @@ export const serializeCardsProject = (
 		cardWidthMm: layout.cardWidthMm,
 		cardHeightMm: layout.cardHeightMm,
 		imageFit: normalizeCardImageFit(layout.imageFit),
+		cardRotation: normalizeQuarterTurn(layout.cardRotation),
 		autoGrid: layout.autoGrid,
 		rows: layout.rows,
 		cols: layout.cols,
@@ -277,6 +279,7 @@ export const parseCardsProject = (value: unknown): SerializedCardsProject | null
 			cardWidthMm: clampCardWidthMm(size.widthMm),
 			cardHeightMm: clampCardHeightMm(size.heightMm),
 			imageFit: normalizeCardImageFit(layoutRaw.imageFit),
+			cardRotation: normalizeQuarterTurn(layoutRaw.cardRotation),
 			autoGrid: layoutRaw.autoGrid !== false,
 			rows: clampGridCount(
 				finiteOr(Number(layoutRaw.rows), DEFAULT_CARDS_LAYOUT.rows)
