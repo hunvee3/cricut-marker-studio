@@ -19,6 +19,8 @@ import { destinationMainPage } from './a4Destination';
 import { drawPageRotatedCentered } from './drawRotatedPage';
 import type { PageSize } from './pageSize';
 import type { QuarterTurn } from './quarterTurn';
+import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
+import { rasterizePdfBytesAtDpi } from './rasterizePdfAtDpi';
 
 export type GenerateProgress = (percent: number) => void;
 
@@ -29,6 +31,7 @@ export type GenerateOptions = {
 	mainRotation?: QuarterTurn;
 	markerRotation?: QuarterTurn;
 	pageSize?: PageSize;
+	targetDpi?: TargetDpi;
 };
 
 const generateMarkers = async (
@@ -50,6 +53,7 @@ const generateMarkers = async (
 	const mainRotation = options.mainRotation ?? 0;
 	const markerRotation = options.markerRotation ?? 0;
 	const pageSize: PageSize = options.pageSize ?? 'A4';
+	const targetDpi: TargetDpi = options.targetDpi ?? DEFAULT_TARGET_DPI;
 
 	onProgress?.(8);
 	const [mainPdfDoc] = await loadPdf(mainPdf.file);
@@ -129,9 +133,12 @@ const generateMarkers = async (
 		printerCompensation
 	);
 	onProgress?.(92);
-	const pdfBytes = (await compensated.save()) as BlobPart;
+	let pdfBytes: Uint8Array = await compensated.save();
+	if (targetDpi !== DEFAULT_TARGET_DPI) {
+		pdfBytes = await rasterizePdfBytesAtDpi(pdfBytes, targetDpi, { format: 'jpeg', quality: 0.92, onProgress: f => onProgress?.(92 + Math.floor(f * 7)) });
+	}
 	onProgress?.(100);
-	const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+	const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
 	return URL.createObjectURL(blob);
 };
 

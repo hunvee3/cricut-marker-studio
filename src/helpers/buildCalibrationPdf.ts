@@ -1,3 +1,5 @@
+import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
+import { rasterizePdfBytesAtDpi } from './rasterizePdfAtDpi';
 import {
 	PDFDocument,
 	StandardFonts,
@@ -197,7 +199,8 @@ const drawSide = (
 export const buildCalibrationPdf = async (
 	pageWidthPt: number,
 	pageHeightPt: number,
-	flipStyle: FlipStyle
+	flipStyle: FlipStyle,
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
 ): Promise<Uint8Array> => {
 	const doc = await PDFDocument.create();
 	const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -216,5 +219,9 @@ export const buildCalibrationPdf = async (
 		flipStyle
 	);
 
-	return doc.save();
+	const bytes = await doc.save();
+	if (targetDpi === DEFAULT_TARGET_DPI) {
+		return bytes;
+	}
+	return rasterizePdfBytesAtDpi(bytes, targetDpi, { format: 'png' });
 };
