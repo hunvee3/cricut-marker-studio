@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## 2027-01-01
+
+### Added
+
+- A3 page size support and a Preferences modal.
+- Target DPI selection with `150`, `300` (default), and `600` DPI in Preferences, applied to Image Cutter and all PDF generation features.
+
+### Removed
+
+- Removed the `staging` environment in favor of `develop` as the release candidate (RC) and isolated feature previews.
