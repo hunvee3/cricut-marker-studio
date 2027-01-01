@@ -75,6 +75,8 @@ const MarkersWorkspace = () => {
 			progress={progress}
 			ready={ready}
 			onGenerate={handleGenerate}
+			bare
+			compact
 		/>
 	);
 
@@ -84,14 +86,15 @@ const MarkersWorkspace = () => {
 				display: 'grid',
 				gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 340px) minmax(0, 1fr)' },
 				gridTemplateAreas: {
-					xs: `"settings" "preview" "generate"`,
-					md: `"settings preview" "generate preview"`,
+					xs: `"actions" "settings" "preview"`,
+					md: `"actions actions" "settings preview"`,
 				},
 				gap: { xs: 2, md: 3 },
 				alignItems: 'stretch',
 				width: '100%',
 			}}
 		>
+			<Box sx={{ gridArea: 'actions', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>{generate}</Box>
 			<Box sx={{ minWidth: 0, gridArea: 'settings' }}>
 				<Settings />
 			</Box>
@@ -132,7 +135,6 @@ const MarkersWorkspace = () => {
 					<OverlayPreview />
 				</Box>
 			</Box>
-			<Box sx={{ minWidth: 0, gridArea: 'generate' }}>{generate}</Box>
 		</Box>
 	);
 };
