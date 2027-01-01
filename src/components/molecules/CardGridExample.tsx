@@ -4,6 +4,7 @@ import { accents } from '../../theme/accents';
 import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
 import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import type { CardImageAsset, CardSlotRect } from '../../cards/types';
 import { nonNegativeMm } from '../../helpers/cardSizes';
 import {
@@ -202,6 +203,7 @@ const CardGridExample = ({ large = false }: { large?: boolean }) => {
 	const [deck] = useCardsDeckAtom();
 	const [layout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
+	const [pageSize] = usePageSizeAtom();
 	const frameRef = useRef<HTMLDivElement>(null);
 	const [frameSize, setFrameSize] = useState({
 		width: large ? 520 : 280,
@@ -230,14 +232,14 @@ const CardGridExample = ({ large = false }: { large?: boolean }) => {
 	}, [large, layout.layoutMode]);
 
 	const example = useMemo(() => {
-		const page = computeCardsLayout(layout, advancedSlots);
+		const page = computeCardsLayout(layout, advancedSlots, pageSize);
 		const paired = pairCardFaces(deck, layout.duplexMode, layout.sharedBack);
-		const composition = composeCardsSheets(deck, layout, advancedSlots);
+		const composition = composeCardsSheets(deck, layout, advancedSlots, pageSize);
 		const perPage = facesPerCardsPage(layout, page);
-		const counts = resolvedGridCounts(layout);
+		const counts = resolvedGridCounts(layout, pageSize);
 		const rows =
 			layout.layoutMode === 'gutterfold'
-				? resolveGutterfoldRows(layout).rows
+				? resolveGutterfoldRows(layout, pageSize).rows
 				: counts.rows;
 		const cols = counts.cols;
 		const gapXMm = nonNegativeMm(layout.gapXMm);
@@ -262,7 +264,7 @@ const CardGridExample = ({ large = false }: { large?: boolean }) => {
 			usesBacks: paired.usesBacks,
 			gaps: gapBands(page.slots, gapXMm, gapYMm),
 		};
-	}, [advancedSlots, deck, layout]);
+	}, [advancedSlots, deck, layout, pageSize]);
 
 	const availableWidth = Math.max(160, frameSize.width);
 	const maxHeight = large
