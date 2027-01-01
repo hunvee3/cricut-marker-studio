@@ -1,39 +1,95 @@
 name: Deploy to GitHub Pages
 
-# main is the release branch. Merges into main publish GitHub Pages.
+# Each deployment publishes main, staging, and develop together.
 on:
   push:
-    branches: [main]
+    branches: [main, staging, develop]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  # The github-pages environment only allows deployments from main.
+  forward:
+    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Request a combined deployment from main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy-pages.yml --ref main
+
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
-        env:
-          GITHUB_PAGES: 'true'
+      - name: Build all environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf site
+          mkdir -p site
+
+          build_env() {
+            local branch="$1"
+            local base="$2"
+            local destination="$3"
+            local dir="$RUNNER_TEMP/pnp-$branch"
+
+            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            git worktree add --detach "$dir" "origin/$branch"
+
+            (
+              cd "$dir"
+              npm ci
+              export GITHUB_PAGES=true
+              export VITE_BASE_PATH="$base"
+              npm run build
+            )
+
+            mkdir -p "$destination"
+            cp -a "$dir/dist/." "$destination/"
+            git worktree remove --force "$dir"
+          }
+
+          build_env main /pnp-studio/ site
+
+          # Always replace the preview directories with their own environment builds.
+          rm -rf site/staging site/develop
+
+          for branch in staging develop; do
+            if [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+              build_env "$branch" "/pnp-studio/$branch/" "site/$branch"
+            else
+              echo "::warning::Branch $branch does not exist yet; skipping its deployment."
+            fi
+          done
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
