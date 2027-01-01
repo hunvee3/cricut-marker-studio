@@ -1,9 +1,14 @@
 import { mmToPdfPoints } from './mmToPdfPoints';
 import { rotatedPageSize, type QuarterTurn } from './quarterTurn';
+import {
+	getLandscapePageMm,
+	getPortraitPageMm,
+	type PageSize,
+} from './pageSize';
 
 export type A4Destination = {
-	widthMm: 210 | 297;
-	heightMm: 210 | 297;
+	widthMm: number;
+	heightMm: number;
 	widthPts: number;
 	heightPts: number;
 	cropOverflow: boolean;
@@ -13,13 +18,17 @@ export type A4Destination = {
  * Closest A4 orientation for a rotated main page.
  * Portrait when rotated height >= width; otherwise landscape.
  */
-export const a4Destination = (rotated: {
-	width: number;
-	height: number;
-}): A4Destination => {
+export const a4Destination = (
+	rotated: {
+		width: number;
+		height: number;
+	},
+	pageSize: PageSize = 'A4'
+): A4Destination => {
 	const portrait = rotated.height >= rotated.width;
-	const widthMm = portrait ? 210 : 297;
-	const heightMm = portrait ? 297 : 210;
+	const { width: widthMm, height: heightMm } = portrait
+		? getPortraitPageMm(pageSize)
+		: getLandscapePageMm(pageSize);
 	const widthPts = mmToPdfPoints(widthMm);
 	const heightPts = mmToPdfPoints(heightMm);
 	return {
@@ -44,10 +53,14 @@ export type DestinationMainPage = {
  */
 export const destinationMainPage = (
 	mainSize: { width: number; height: number },
-	mainRotation: QuarterTurn
+	mainRotation: QuarterTurn,
+	pageSize: PageSize = 'A4'
 ): DestinationMainPage => {
 	if (mainRotation === 90 || mainRotation === 270) {
-		const a4 = a4Destination(rotatedPageSize(mainSize, mainRotation));
+		const a4 = a4Destination(
+			rotatedPageSize(mainSize, mainRotation),
+			pageSize
+		);
 		return {
 			widthPts: a4.widthPts,
 			heightPts: a4.heightPts,

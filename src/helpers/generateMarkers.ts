@@ -17,6 +17,7 @@ import { prepareMarkerPageForOverlay } from './prepareMarkerPageForOverlay';
 import { applyPrinterCompensation } from './applyPrinterCompensation';
 import { destinationMainPage } from './a4Destination';
 import { drawPageRotatedCentered } from './drawRotatedPage';
+import type { PageSize } from './pageSize';
 import type { QuarterTurn } from './quarterTurn';
 
 export type GenerateProgress = (percent: number) => void;
@@ -27,6 +28,7 @@ export type GenerateOptions = {
 	printerCompensation?: PrinterCompensationSettings;
 	mainRotation?: QuarterTurn;
 	markerRotation?: QuarterTurn;
+	pageSize?: PageSize;
 };
 
 const generateMarkers = async (
@@ -47,6 +49,7 @@ const generateMarkers = async (
 		options.printerCompensation ?? defaultPrinterCompensation();
 	const mainRotation = options.mainRotation ?? 0;
 	const markerRotation = options.markerRotation ?? 0;
+	const pageSize: PageSize = options.pageSize ?? 'A4';
 
 	onProgress?.(8);
 	const [mainPdfDoc] = await loadPdf(mainPdf.file);
@@ -69,7 +72,8 @@ const generateMarkers = async (
 
 		const dest = destinationMainPage(
 			{ width: mainPage.getWidth(), height: mainPage.getHeight() },
-			mainRotation
+			mainRotation,
+			pageSize
 		);
 		const destPage = outputDoc.addPage([dest.widthPts, dest.heightPts]);
 		const embeddedMain = await outputDoc.embedPage(mainPage);

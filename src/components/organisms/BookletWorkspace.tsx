@@ -8,6 +8,7 @@ import { useBookletSourcePdfAtom } from '../../store/atoms/bookletSourcePdfAtom'
 import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentHeightMmAtom';
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import generateBooklet from '../../helpers/generateBooklet';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import { useI18n } from '../../i18n/useI18n';
 
 const BookletWorkspace = () => {
@@ -15,6 +16,7 @@ const BookletWorkspace = () => {
 	const [source] = useBookletSourcePdfAtom();
 	const [contentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm] = useBookletGapMmAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const ready = Boolean(source);
@@ -28,7 +30,8 @@ const BookletWorkspace = () => {
 				source,
 				contentHeightMm,
 				gapMm,
-				setProgress
+				setProgress,
+				pageSize
 			);
 			window.open(outputUrl, '_blank');
 		} catch (error) {
