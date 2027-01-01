@@ -12,7 +12,10 @@ import {
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'jotai';
+import imageCutterAtom, { useImageCutterAtom } from '../../../store/atoms/imageCutterAtom';
+import { targetDpiAtom, useTargetDpiAtom } from '../../../store/atoms/preferencesAtom';
 import FieldWithHelp, { HelpLabel } from '../../atoms/FieldWithHelp';
 import OptionHelp from '../../atoms/OptionHelp';
 import AppDialog from '../../molecules/AppDialog';
@@ -39,7 +42,6 @@ import { importCardFronts } from '../../../helpers/importCardImages';
 import { arrayBufferBytes } from '../../../helpers/arrayBufferBytes';
 import { zipStore } from '../../../helpers/projectZip';
 import { useCardsDeckAtom } from '../../../store/atoms/cardsDeckAtom';
-import { useImageCutterAtom } from '../../../store/atoms/imageCutterAtom';
 import { useI18n } from '../../../i18n/useI18n';
 import { accents } from '../../../theme/accents';
 
@@ -67,6 +69,9 @@ const downloadBytes = (bytes: Uint8Array, fileName: string, type: string) => {
 
 const CardImageCutterPanel = () => {
 	const { t } = useI18n();
+	const store = useStore();
+	const [targetDpi] = useTargetDpiAtom();
+	const dpiRevisionRef = useRef(0);
 	const [session, setSession] = useImageCutterAtom();
 	const [deck, setDeck] = useCardsDeckAtom();
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -83,7 +88,69 @@ const CardImageCutterPanel = () => {
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 
 	const { source, settings, lines, cells, pieces } = session;
-	const canCut = Boolean(source) && cells.length > 0;
+	const dpiPending = Boolean(source && source.dpi !== targetDpi && (source.mimeType === 'application/pdf' || source.dpiFromMetadata !== true));
+	const canCut = Boolean(source) && cells.length > 0 && !dpiPending;
+
+	useEffect(() => {
+		if (!source) return;
+		if (source.mimeType !== 'application/pdf' && source.dpiFromMetadata === true) return;
+		if (source.dpi === targetDpi) return;
+
+		const resetUi = () => { setSelectedLineId(null); setDestinationOpen(false); setNotice(null); };
+
+		if (source.mimeType !== 'application/pdf') {
+			const current = store.get(imageCutterAtom);
+			if (!current.source) return;
+			const nextSource = { ...current.source, dpi: targetDpi };
+			const grid = buildRegularGrid(nextSource, current.settings);
+			dpiRevisionRef.current += 1;
+			store.set(imageCutterAtom, { ...current, source: nextSource, cells: grid.cells, lines: grid.lines, pieces: [] });
+			resetUi();
+			return;
+		}
+
+		if (source.mimeType === 'application/pdf') {
+			dpiRevisionRef.current += 1;
+			const current = store.get(imageCutterAtom);
+			if (current.pieces.length > 0) {
+				store.set(imageCutterAtom, { ...current, pieces: [] });
+			}
+			resetUi();
+
+			let cancelled = false;
+			const loadAndApply = async () => {
+				try {
+					const nextSource = await loadCutterPdfPreview(source.file, source.previewPage, source.cutFrom, source.cutTo, targetDpi);
+					const latest = store.get(imageCutterAtom);
+
+					if (cancelled || !latest.source || latest.source.file !== source.file || latest.source.url !== source.url || latest.source.previewPage !== source.previewPage || store.get(targetDpiAtom) !== targetDpi) {
+						URL.revokeObjectURL(nextSource.url);
+						return;
+					}
+
+					const merged = { ...nextSource, cutFrom: latest.source.cutFrom, cutTo: latest.source.cutTo };
+					const grid = buildRegularGrid(merged, latest.settings);
+					dpiRevisionRef.current += 1;
+					store.set(imageCutterAtom, { ...latest, source: merged, cells: grid.cells, lines: grid.lines, pieces: [] });
+
+					if (latest.source.url !== merged.url) {
+						URL.revokeObjectURL(latest.source.url);
+					}
+
+					resetUi();
+				} catch {
+					if (!cancelled) {
+						setError(t('imageCutterLoadFailed'));
+					}
+				}
+			};
+
+			loadAndApply();
+
+			return () => { cancelled = true; };
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Track only fields that require DPI synchronization.
+	}, [targetDpi, source?.file, source?.url, source?.dpi, source?.dpiFromMetadata, store]);
 
 	const fieldValue = (key: string, fallback: number): string =>
 		drafts[key] ?? String(fallback);
@@ -161,17 +228,24 @@ const CardImageCutterPanel = () => {
 				source.file,
 				nextPage,
 				nextFrom,
-				nextTo
+				nextTo,
+				targetDpi
 			);
-			URL.revokeObjectURL(source.url);
+			const current = store.get(imageCutterAtom);
+			if (!current.source || current.source.file !== source.file) {
+				URL.revokeObjectURL(nextSource.url);
+				return;
+			}
+			URL.revokeObjectURL(current.source?.url);
 			const sameSize =
-				nextSource.pixelWidth === source.pixelWidth &&
-				nextSource.pixelHeight === source.pixelHeight;
+				current.source.dpi === nextSource.dpi &&
+				nextSource.pixelWidth === current.source.pixelWidth &&
+				nextSource.pixelHeight === current.source.pixelHeight;
 			const grid = sameSize
-				? { cells, lines }
-				: buildRegularGrid(nextSource, settings);
+				? { cells: current.cells, lines: current.lines }
+				: buildRegularGrid(nextSource, current.settings);
 			setSession({
-				...session,
+				...current,
 				source: nextSource,
 				cells: grid.cells,
 				lines: grid.lines,
@@ -211,11 +285,12 @@ const CardImageCutterPanel = () => {
 			return;
 		}
 		try {
-			const nextSource = await loadCutterSource(file);
-			if (source?.url) URL.revokeObjectURL(source.url);
-			const grid = buildRegularGrid(nextSource, settings);
+			const nextSource = await loadCutterSource(file, targetDpi);
+			const current = store.get(imageCutterAtom);
+			if (current.source?.url) { URL.revokeObjectURL(current.source.url); }
+			const grid = buildRegularGrid(nextSource, current.settings);
 			setSession({
-				...session,
+				...current,
 				source: nextSource,
 				cells: grid.cells,
 				lines: grid.lines,
@@ -262,14 +337,18 @@ const CardImageCutterPanel = () => {
 	};
 
 	const cutImage = async () => {
-		if (!source || cells.length === 0) return;
+		if (!source || cells.length === 0 || dpiPending) return;
+		const revision = dpiRevisionRef.current;
+		const isStale = () => (source.mimeType === 'application/pdf' || source.dpiFromMetadata !== true) && (dpiRevisionRef.current !== revision || store.get(targetDpiAtom) !== source.dpi || store.get(imageCutterAtom).source?.url !== source.url || store.get(imageCutterAtom).source?.dpi !== source.dpi);
 		try {
 			const nextPieces = await cropCutterPieces(source, cells, settings);
-			setSession({ ...session, pieces: nextPieces });
+			if (isStale()) return;
+			setSession({ ...store.get(imageCutterAtom), pieces: nextPieces });
 			setDestinationOpen(true);
 			setNotice(t('cutterCutDone', { count: nextPieces.length }));
 			setError(null);
 		} catch {
+			if (isStale()) return;
 			setError(t('imageCutterLoadFailed'));
 		}
 	};

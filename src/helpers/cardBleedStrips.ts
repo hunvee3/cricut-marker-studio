@@ -1,4 +1,5 @@
 import type { CardImageFit, CardSlotRect } from '../cards/types';
+import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
 import { fitImageRect, normalizeCardImageFit } from './composeCardsSheets';
 
 export type ExpandBleedInsets = {
@@ -41,20 +42,31 @@ export type CardBleedStripBytes = {
 	bottomRight: Uint8Array;
 };
 
-const STRIP_MAX_PX = 768;
+const PREVIEW_STRIP_MAX_PX = 768;
 
-const canvasSizeForTrim = (trimWidthMm: number, trimHeightMm: number) => {
+const canvasSizeForTrim = (trimWidthMm: number, trimHeightMm: number, targetDpi?: TargetDpi) => {
 	const widthMm = Math.max(trimWidthMm, 1);
 	const heightMm = Math.max(trimHeightMm, 1);
+	if (targetDpi !== undefined) {
+		let width = Math.max(1, Math.round((widthMm / 25.4) * targetDpi));
+		let height = Math.max(1, Math.round((heightMm / 25.4) * targetDpi));
+		const max = Math.max(width, height);
+		if (max > 2048) {
+			const ratio = 2048 / max;
+			width = Math.min(2048, Math.max(1, Math.round(width * ratio)));
+			height = Math.min(2048, Math.max(1, Math.round(height * ratio)));
+		}
+		return { width, height };
+	}
 	if (widthMm >= heightMm) {
 		return {
-			width: STRIP_MAX_PX,
-			height: Math.max(1, Math.round((STRIP_MAX_PX * heightMm) / widthMm)),
+			width: PREVIEW_STRIP_MAX_PX,
+			height: Math.max(1, Math.round((PREVIEW_STRIP_MAX_PX * heightMm) / widthMm)),
 		};
 	}
 	return {
-		width: Math.max(1, Math.round((STRIP_MAX_PX * widthMm) / heightMm)),
-		height: STRIP_MAX_PX,
+		width: Math.max(1, Math.round((PREVIEW_STRIP_MAX_PX * widthMm) / heightMm)),
+		height: PREVIEW_STRIP_MAX_PX,
 	};
 };
 
@@ -97,10 +109,11 @@ const renderFittedTrim = async (
 	imageFit: CardImageFit,
 	backgroundColor: string,
 	trimWidthMm: number,
-	trimHeightMm: number
+	trimHeightMm: number,
+	targetDpi?: TargetDpi
 ): Promise<HTMLCanvasElement> => {
 	const image = await loadImage(src);
-	const size = canvasSizeForTrim(trimWidthMm, trimHeightMm);
+	const size = canvasSizeForTrim(trimWidthMm, trimHeightMm, targetDpi);
 	const canvas = document.createElement('canvas');
 	canvas.width = size.width;
 	canvas.height = size.height;
@@ -167,7 +180,8 @@ export const buildCardBleedStripBytes = async (
 	imageFit: CardImageFit,
 	backgroundColor: string,
 	trimWidthMm: number,
-	trimHeightMm: number
+	trimHeightMm: number,
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
 ): Promise<CardBleedStripBytes> => {
 	const url = URL.createObjectURL(file);
 	try {
@@ -176,7 +190,8 @@ export const buildCardBleedStripBytes = async (
 			imageFit,
 			backgroundColor,
 			trimWidthMm,
-			trimHeightMm
+			trimHeightMm,
+			targetDpi
 		);
 		const strips = stripsFromCanvas(canvas);
 		return {

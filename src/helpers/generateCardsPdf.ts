@@ -36,6 +36,7 @@ import {
 } from './composeCardsSheets';
 import { mmToPdfPoints } from './mmToPdfPoints';
 import type { PageSize } from './pageSize';
+import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
 
 export type CardsGenerateProgress = (percent: number) => void;
 
@@ -72,6 +73,138 @@ const canvasToPngBytes = async (file: Blob): Promise<Uint8Array> => {
 		return new Uint8Array(await blob.arrayBuffer());
 	} finally {
 		bitmap.close();
+	}
+};
+
+const maxDrawnBox = (
+	pages: CardsComposedPage[],
+	assetId: string,
+	imageWidth: number,
+	imageHeight: number,
+	imageFit: CardsLayoutSettings['imageFit'],
+	bleedMode: CardBleedMode
+): { widthMm: number; heightMm: number } | undefined => {
+	let maxW = 0;
+	let maxH = 0;
+	for (const page of pages) {
+		for (const placement of page.placements) {
+			if (!placement.asset || placement.asset.id !== assetId) continue;
+			if (
+				placement.clipBox.widthMm <= 0 ||
+				placement.clipBox.heightMm <= 0 ||
+				placement.fitBox.widthMm <= 0 ||
+				placement.fitBox.heightMm <= 0
+			) {
+				continue;
+			}
+			const expand = bleedMode === 'expand' && placement.bleedMm > 0;
+			const base = expand ? placement.draw : placement.fitBox;
+			const fitted = fitImageRect(
+				imageWidth,
+				imageHeight,
+				base,
+				normalizeCardImageFit(imageFit)
+			);
+			maxW = Math.max(maxW, fitted.widthMm);
+			maxH = Math.max(maxH, fitted.heightMm);
+		}
+	}
+	if (maxW === 0 && maxH === 0) return undefined;
+	return { widthMm: maxW, heightMm: maxH };
+};
+
+const embedCardImageAtDpi = async (
+	doc: PDFDocument,
+	asset: CardImageAsset,
+	pages: CardsComposedPage[],
+	layout: CardsLayoutSettings,
+	bleedMode: CardBleedMode,
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
+): Promise<PDFImage> => {
+	let bitmap: ImageBitmap;
+	try {
+		bitmap = await createImageBitmap(asset.file);
+	} catch {
+		return embedCardImage(doc, asset);
+	}
+
+	let canvas: HTMLCanvasElement | undefined;
+	try {
+		const naturalWidth = bitmap.width;
+		const naturalHeight = bitmap.height;
+		const max = maxDrawnBox(
+			pages,
+			asset.id,
+			naturalWidth,
+			naturalHeight,
+			layout.imageFit,
+			bleedMode
+		);
+		if (!max) return await embedCardImage(doc, asset);
+
+		const targetW = Math.max(
+			1,
+			Math.round((max.widthMm / 25.4) * targetDpi)
+		);
+		const targetH = Math.max(
+			1,
+			Math.round((max.heightMm / 25.4) * targetDpi)
+		);
+
+		if (!(naturalWidth > targetW || naturalHeight > targetH)) {
+			return await embedCardImage(doc, asset);
+		}
+
+		const ratio = Math.min(
+			1,
+			Math.max(targetW / naturalWidth, targetH / naturalHeight)
+		);
+		const width = Math.min(
+			naturalWidth,
+			Math.max(1, Math.round(naturalWidth * ratio))
+		);
+		const height = Math.min(
+			naturalHeight,
+			Math.max(1, Math.round(naturalHeight * ratio))
+		);
+
+		if (width === naturalWidth && height === naturalHeight) {
+			return await embedCardImage(doc, asset);
+		}
+
+		canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+
+		const ctx = canvas.getContext('2d');
+		if (!ctx) throw new Error('Could not decode a card image for the PDF.');
+
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(bitmap, 0, 0, width, height);
+
+		const bytes = new Uint8Array(await asset.file.arrayBuffer());
+		const mime = asset.file.type.toLowerCase();
+		const png = mime === 'image/png' || isPng(bytes);
+		const jpeg = !png && (mime === 'image/jpeg' || mime === 'image/jpg' || isJpeg(bytes));
+
+		const targetCanvas = canvas;
+		const blob = await new Promise<Blob>((resolve, reject) => {
+			const callback: BlobCallback = (next) => {
+				if (next) resolve(next);
+				else reject(new Error('Could not encode a card image as PNG.'));
+			};
+			if (jpeg) targetCanvas.toBlob(callback, 'image/jpeg', 0.92);
+			else targetCanvas.toBlob(callback, 'image/png');
+		});
+		const blobBytes = new Uint8Array(await blob.arrayBuffer());
+		return jpeg ? await doc.embedJpg(blobBytes) : await doc.embedPng(blobBytes);
+	} finally {
+		bitmap.close();
+		if (canvas) {
+			canvas.width = 0;
+			canvas.height = 0;
+		}
 	}
 };
 
@@ -410,7 +543,8 @@ const generateCardsPdf = async (
 	layout: CardsLayoutSettings,
 	advancedSlots?: readonly CardSlotRect[],
 	onProgress?: CardsGenerateProgress,
-	pageSize: PageSize = 'A4'
+	pageSize: PageSize = 'A4',
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
 ): Promise<string> => {
 	onProgress?.(6);
 	const composition = composeCardsSheets(deck, layout, advancedSlots, pageSize);
@@ -430,14 +564,22 @@ const generateCardsPdf = async (
 
 	for (let i = 0; i < assets.length; i += 1) {
 		const asset = assets[i];
-		images.set(asset.id, await embedCardImage(doc, asset));
+		images.set(asset.id, await embedCardImageAtDpi(
+			doc,
+			asset,
+			composition.pages,
+			layout,
+			bleedMode,
+			targetDpi
+		));
 		if (expandBleed) {
 			const bytes: CardBleedStripBytes = await buildCardBleedStripBytes(
 				asset.file,
 				normalizeCardImageFit(layout.imageFit),
 				layout.backgroundColor,
 				layout.cardWidthMm,
-				layout.cardHeightMm
+				layout.cardHeightMm,
+				targetDpi
 			);
 			strips.set(asset.id, {
 				left: await doc.embedPng(bytes.left),

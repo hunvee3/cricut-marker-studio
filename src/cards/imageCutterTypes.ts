@@ -8,6 +8,7 @@ export type CutterSourceImage = {
 	pixelWidth: number;
 	pixelHeight: number;
 	dpi: number;
+	dpiFromMetadata?: boolean;
 	pageCount: number;
 	previewPage: number;
 	cutFrom: number;
@@ -60,6 +61,7 @@ export type CutterSourceRef = {
 	previewPage: number;
 	cutFrom: number;
 	cutTo: number;
+	dpi?: number;
 };
 
 export type CutterProjectState = {
