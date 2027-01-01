@@ -1,4 +1,5 @@
 import { mmToPdfPoints } from './mmToPdfPoints';
+import { getLandscapePagePt, type PageSize } from './pageSize';
 
 export const A4_LANDSCAPE_WIDTH_MM = 297;
 export const A4_LANDSCAPE_HEIGHT_MM = 210;
@@ -15,6 +16,7 @@ export type BookletLayoutInput = {
 	gapMm: number;
 	sourcePageWidthPt: number;
 	sourcePageHeightPt: number;
+	pageSize?: PageSize;
 };
 
 export type BookletLayoutResult = {
@@ -43,8 +45,8 @@ const clampNumber = (n: number, min: number, max: number) =>
 export const computeBookletLayout = (
 	input: BookletLayoutInput
 ): BookletLayoutResult => {
-	const sheetW = A4_LANDSCAPE_WIDTH_PT;
-	const sheetH = A4_LANDSCAPE_HEIGHT_PT;
+	const pageSize: PageSize = input.pageSize ?? 'A4';
+	const { width: sheetW, height: sheetH } = getLandscapePagePt(pageSize);
 	const bleed = BLEED_PT;
 
 	const sourceW = Math.max(input.sourcePageWidthPt, 1);
@@ -117,7 +119,7 @@ export const computeBookletLayout = (
 	};
 
 	const clampWarning = layoutClamped
-		? `Layout was adjusted to fit A4 landscape (${reasons.join(' and ')} clamped). Generate is still available.`
+		? `Layout was adjusted to fit ${pageSize} landscape (${reasons.join(' and ')} clamped). Generate is still available.`
 		: null;
 
 	return {

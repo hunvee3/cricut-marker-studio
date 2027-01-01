@@ -14,6 +14,7 @@ import { HelpLabel } from '../atoms/FieldWithHelp';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
 import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import {
 	composeCardsSheets,
 	cssObjectFitForImageFit,
@@ -28,6 +29,7 @@ import {
 	type CardBleedStripUrls,
 } from '../../helpers/cardBleedStrips';
 import { CUT_MARK_STROKE_MM } from '../../helpers/cardCutMarks';
+import { getPortraitPageMm, type PageSize } from '../../helpers/pageSize';
 import { useElementSize } from '../../hooks/useElementWidth';
 import type { CardBleedMode } from '../../cards/types';
 import { useI18n } from '../../i18n/useI18n';
@@ -366,11 +368,13 @@ const uniquePreviewAssets = (page: CardsComposedPage | undefined) => {
 	return assets;
 };
 
-const CardsSheetPreview = () => {
+const CardsSheetPreview = ({ pageSize }: { pageSize?: PageSize } = {}) => {
 	const { t } = useI18n();
 	const [deck] = useCardsDeckAtom();
 	const [layout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
+	const [activePageSize] = usePageSizeAtom();
+	const resolvedPageSize = pageSize ?? activePageSize;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const dragRef = useRef<{
 		pointerId: number;
@@ -392,8 +396,8 @@ const CardsSheetPreview = () => {
 	>(new Map());
 
 	const composition = useMemo(
-		() => composeCardsSheets(deck, layout, advancedSlots),
-		[deck, layout, advancedSlots]
+		() => composeCardsSheets(deck, layout, advancedSlots, resolvedPageSize),
+		[deck, layout, advancedSlots, resolvedPageSize]
 	);
 
 	const empty = deck.length === 0;
@@ -410,8 +414,8 @@ const CardsSheetPreview = () => {
 	const showToggle = Boolean(firstBack);
 	const activePage =
 		showToggle && side === 'back' ? firstBack : firstFront;
-	const pageWidthMm = activePage?.pageWidthMm ?? 210;
-	const pageHeightMm = activePage?.pageHeightMm ?? 297;
+	const pageWidthMm = activePage?.pageWidthMm ?? getPortraitPageMm(resolvedPageSize).width;
+	const pageHeightMm = activePage?.pageHeightMm ?? getPortraitPageMm(resolvedPageSize).height;
 	const fitScale = Math.min(
 		Math.max(0.2, (viewportSize.width - 24) / pageWidthMm),
 		Math.max(0.2, (viewportSize.height - 24) / pageHeightMm)

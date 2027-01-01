@@ -1,8 +1,5 @@
-import {
-	A4_PORTRAIT_HEIGHT_MM,
-	A4_PORTRAIT_WIDTH_MM,
-} from '../cards/defaults';
 import { nonNegativeMm } from './cardSizes';
+import { getPortraitPageMm, type PageSize } from './pageSize';
 
 export type CardGridInput = {
 	cardWidthMm: number;
@@ -13,6 +10,7 @@ export type CardGridInput = {
 	gapYMm: number;
 	pageWidthMm?: number;
 	pageHeightMm?: number;
+	pageSize?: PageSize;
 };
 
 export type CardGridResult = {
@@ -48,8 +46,9 @@ export const maxCardsAlongAxis = (
 
 /** Max rows and columns that fit on A4 portrait for the given card and spacing. */
 export const computeCardGrid = (input: CardGridInput): CardGridResult => {
-	const pageWidthMm = input.pageWidthMm ?? A4_PORTRAIT_WIDTH_MM;
-	const pageHeightMm = input.pageHeightMm ?? A4_PORTRAIT_HEIGHT_MM;
+	const dims = getPortraitPageMm(input.pageSize ?? 'A4');
+	const pageWidthMm = input.pageWidthMm ?? dims.width;
+	const pageHeightMm = input.pageHeightMm ?? dims.height;
 
 	return {
 		cols: maxCardsAlongAxis(

@@ -1,5 +1,6 @@
 import type { CardSlotRect, CardsLayoutSettings } from '../cards/types';
 import { computeCardsLayout } from './computeCardsLayout';
+import type { PageSize } from './pageSize';
 
 export const CUT_GRID_SVG_FILE_NAME = 'card-cut-grid.svg';
 export const DEFAULT_CUT_GRID_RADIUS_MM = 0;
@@ -43,9 +44,10 @@ const formatMm = (value: number): string => {
 /** First-sheet trim slots only. Deck occupancy and later sheets are ignored. */
 export const firstSheetCutSlots = (
 	settings: CardsLayoutSettings,
-	advancedSlots?: readonly CardSlotRect[]
+	advancedSlots?: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
 ): CardSlotRect[] =>
-	computeCardsLayout(settings, advancedSlots).slots.filter(isValidSlot);
+	computeCardsLayout(settings, advancedSlots, pageSize).slots.filter(isValidSlot);
 
 export const cutGridBounds = (
 	slots: readonly CardSlotRect[]
@@ -124,9 +126,10 @@ export const cutGridSvgMarkup = (
 export const buildCutGridDrawing = (
 	settings: CardsLayoutSettings,
 	advancedSlots: readonly CardSlotRect[] | undefined,
-	radiusMm: number
+	radiusMm: number,
+	pageSize: PageSize = 'A4'
 ): CutGridDrawing | null => {
-	const slots = firstSheetCutSlots(settings, advancedSlots);
+	const slots = firstSheetCutSlots(settings, advancedSlots, pageSize);
 	const bounds = cutGridBounds(slots);
 	if (!bounds) return null;
 

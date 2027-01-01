@@ -43,6 +43,7 @@ import { computeMarkerPreviewOffsetPts } from '../../helpers/markerPreviewPositi
 import { cssRectToPdfCutRect } from '../../helpers/cssRectToPdfCutRect';
 import { pdfCutRectToCssBox } from '../../helpers/pdfCutRectToCssBox';
 import { destinationMainPage } from '../../helpers/a4Destination';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import {
 	addQuarterTurn,
 	rotatedPageSize,
@@ -177,6 +178,7 @@ const OverlayPreview = () => {
 	const [zoom, setZoom] = usePreviewZoomAtom();
 	const [markerOpacity, setMarkerOpacity] = useMarkerOpacityAtom();
 	const [mainOpacity, setMainOpacity] = useMainOpacityAtom();
+	const [pageSize] = usePageSizeAtom();
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [mainLayer, setMainLayer] = useState<Layer | null>(null);
@@ -251,9 +253,10 @@ const OverlayPreview = () => {
 		if (!mainLayer) return null;
 		return destinationMainPage(
 			{ width: mainLayer.widthPts, height: mainLayer.heightPts },
-			mainRotation
+			mainRotation,
+			pageSize
 		);
-	}, [mainLayer, mainRotation]);
+	}, [mainLayer, mainRotation, pageSize]);
 
 	const fitScale = useMemo(() => {
 		if (!dest) return 1;
@@ -706,7 +709,7 @@ const OverlayPreview = () => {
 			{toolbar}
 			{dest.cropOverflow && (
 				<Alert severity="warning" sx={{ mb: 1, flexShrink: 0 }}>
-					{t('cropOverflowWarning')}
+					{t('cropOverflowWarning', { pageSize })}
 				</Alert>
 			)}
 			<Typography variant="body2" sx={{ mb: 1, flexShrink: 0 }}>
