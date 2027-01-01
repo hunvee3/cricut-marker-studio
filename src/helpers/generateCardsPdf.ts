@@ -23,7 +23,9 @@ import { CUT_MARK_STROKE_MM } from './cardCutMarks';
 import {
 	buildCardBleedStripBytes,
 	expandBleedInsets,
+	rotatedPlacementGeometry,
 	type CardBleedStripBytes,
+	type ExpandBleedInsets,
 } from './cardBleedStrips';
 import {
 	composeCardsSheets,
@@ -36,6 +38,7 @@ import {
 } from './composeCardsSheets';
 import { mmToPdfPoints } from './mmToPdfPoints';
 import type { PageSize } from './pageSize';
+import { normalizeQuarterTurn } from './quarterTurn';
 import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
 
 export type CardsGenerateProgress = (percent: number) => void;
@@ -82,7 +85,8 @@ const maxDrawnBox = (
 	imageWidth: number,
 	imageHeight: number,
 	imageFit: CardsLayoutSettings['imageFit'],
-	bleedMode: CardBleedMode
+	bleedMode: CardBleedMode,
+	rotated = false
 ): { widthMm: number; heightMm: number } | undefined => {
 	let maxW = 0;
 	let maxH = 0;
@@ -98,7 +102,13 @@ const maxDrawnBox = (
 				continue;
 			}
 			const expand = bleedMode === 'expand' && placement.bleedMm > 0;
-			const base = expand ? placement.draw : placement.fitBox;
+			let base: CardSlotRect;
+			if (rotated) {
+				const geom = rotatedPlacementGeometry(placement);
+				base = expand ? geom.draw : geom.fitBox;
+			} else {
+				base = expand ? placement.draw : placement.fitBox;
+			}
 			const fitted = fitImageRect(
 				imageWidth,
 				imageHeight,
@@ -119,7 +129,8 @@ const embedCardImageAtDpi = async (
 	pages: CardsComposedPage[],
 	layout: CardsLayoutSettings,
 	bleedMode: CardBleedMode,
-	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI,
+	rotated = false
 ): Promise<PDFImage> => {
 	let bitmap: ImageBitmap;
 	try {
@@ -138,7 +149,8 @@ const embedCardImageAtDpi = async (
 			naturalWidth,
 			naturalHeight,
 			layout.imageFit,
-			bleedMode
+			bleedMode,
+			rotated
 		);
 		if (!max) return await embedCardImage(doc, asset);
 
@@ -282,10 +294,19 @@ const drawExpandBleed = (
 	image: PDFImage,
 	strips: EmbeddedBleedStrips | undefined,
 	pageHeightMm: number,
-	imageFit: CardsLayoutSettings['imageFit']
+	imageFit: CardsLayoutSettings['imageFit'],
+	rotated = false
 ) => {
-	const draw = placement.draw;
-	const insets = expandBleedInsets(draw, placement.clipBox);
+	let draw: CardSlotRect;
+	let insets: ExpandBleedInsets;
+	if (rotated) {
+		const geom = rotatedPlacementGeometry(placement);
+		draw = geom.draw;
+		insets = geom.insets;
+	} else {
+		draw = placement.draw;
+		insets = expandBleedInsets(draw, placement.clipBox);
+	}
 	const fitted = fitImageRect(
 		image.width,
 		image.height,
@@ -392,7 +413,8 @@ const drawPlacement = (
 	pageHeightMm: number,
 	imageFit: CardsLayoutSettings['imageFit'],
 	bleedMode: CardBleedMode,
-	strips: EmbeddedBleedStrips | undefined
+	strips: EmbeddedBleedStrips | undefined,
+	rotated = false
 ) => {
 	if (!image) return;
 
@@ -426,12 +448,12 @@ const drawPlacement = (
 		page.pushOperators(translate(-cx, -cy));
 	}
 	if (expand) {
-		drawExpandBleed(page, placement, image, strips, pageHeightMm, imageFit);
+		drawExpandBleed(page, placement, image, strips, pageHeightMm, imageFit, rotated);
 	} else {
 		const fitted = fitImageRect(
 			image.width,
 			image.height,
-			fitBox,
+			rotated ? rotatedPlacementGeometry(placement).fitBox : fitBox,
 			normalizeCardImageFit(imageFit)
 		);
 		drawImageBox(page, image, fitted, pageHeightMm);
@@ -486,7 +508,8 @@ const drawPage = (
 	images: Map<string, PDFImage>,
 	imageFit: CardsLayoutSettings['imageFit'],
 	bleedMode: CardBleedMode,
-	strips: Map<string, EmbeddedBleedStrips>
+	strips: Map<string, EmbeddedBleedStrips>,
+	rotated = false
 ) => {
 	const page = doc.addPage([
 		mmToPdfPoints(composed.pageWidthMm),
@@ -512,7 +535,8 @@ const drawPage = (
 			composed.pageHeightMm,
 			imageFit,
 			bleedMode,
-			placement.asset ? strips.get(placement.asset.id) : undefined
+			placement.asset ? strips.get(placement.asset.id) : undefined,
+			rotated
 		);
 	}
 
@@ -561,6 +585,7 @@ const generateCardsPdf = async (
 	const strips = new Map<string, EmbeddedBleedStrips>();
 	const bleedMode = normalizeCardBleedMode(layout.bleedMode);
 	const expandBleed = bleedMode === 'expand' && layout.bleedMm > 0;
+	const rotated = normalizeQuarterTurn(layout.cardRotation) !== 0;
 
 	for (let i = 0; i < assets.length; i += 1) {
 		const asset = assets[i];
@@ -570,7 +595,8 @@ const generateCardsPdf = async (
 			composition.pages,
 			layout,
 			bleedMode,
-			targetDpi
+			targetDpi,
+			rotated
 		));
 		if (expandBleed) {
 			const bytes: CardBleedStripBytes = await buildCardBleedStripBytes(
@@ -603,7 +629,8 @@ const generateCardsPdf = async (
 			images,
 			layout.imageFit,
 			bleedMode,
-			strips
+			strips,
+			rotated
 		);
 		onProgress?.(50 + Math.round(((i + 1) / total) * 42));
 	}

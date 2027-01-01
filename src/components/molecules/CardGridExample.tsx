@@ -18,6 +18,7 @@ import {
 	resolveGutterfoldRows,
 	resolvedGridCounts,
 } from '../../helpers/computeCardsLayout';
+import { normalizeQuarterTurn, type QuarterTurn } from '../../helpers/quarterTurn';
 import { pairCardFaces, type PairedCardFace } from '../../helpers/pairCardFaces';
 import { useI18n } from '../../i18n/useI18n';
 const PAGE_MAX_HEIGHT_PX = 260;
@@ -122,15 +123,36 @@ const CardFace = ({
 	filled,
 	index,
 	preserveAspectRatio,
+	rotationDeg,
 }: {
 	slot: CardSlotRect;
 	asset: CardImageAsset | null;
 	filled: boolean;
 	index: number;
 	preserveAspectRatio: string;
+	rotationDeg: QuarterTurn;
 }) => {
+	const cx = slot.xMm + slot.widthMm / 2;
+	const cy = slot.yMm + slot.heightMm / 2;
 	const clipId = `card-grid-clip-${index}`;
 	const badge = Math.min(7.5, slot.widthMm * 0.2);
+
+	let imgX: number;
+	let imgY: number;
+	let imgW: number;
+	let imgH: number;
+
+	if (rotationDeg === 90 || rotationDeg === 270) {
+		imgW = slot.heightMm;
+		imgH = slot.widthMm;
+		imgX = cx - imgW / 2;
+		imgY = cy - imgH / 2;
+	} else {
+		imgX = slot.xMm;
+		imgY = slot.yMm;
+		imgW = slot.widthMm;
+		imgH = slot.heightMm;
+	}
 
 	return (
 		<g>
@@ -145,15 +167,17 @@ const CardFace = ({
 				</clipPath>
 			</defs>
 			{filled && asset?.url ? (
-				<image
-					href={asset.url}
-					x={slot.xMm}
-					y={slot.yMm}
-					width={slot.widthMm}
-					height={slot.heightMm}
-					preserveAspectRatio={preserveAspectRatio}
-					clipPath={`url(#${clipId})`}
-				/>
+				<g clipPath={`url(#${clipId})`}>
+					<image
+						href={asset.url}
+						x={imgX}
+						y={imgY}
+						width={imgW}
+						height={imgH}
+						preserveAspectRatio={preserveAspectRatio}
+						transform={rotationDeg !== 0 ? `rotate(${rotationDeg} ${cx} ${cy})` : undefined}
+					/>
+				</g>
 			) : (
 				<rect
 					x={slot.xMm}
@@ -382,6 +406,8 @@ const CardGridExample = ({ large = false }: { large?: boolean }) => {
 						/>
 					))}
 					{example.page.slots.map((slot, index) => {
+						const r = normalizeQuarterTurn(layout.cardRotation);
+						const rotationDeg: QuarterTurn = layout.layoutMode === 'gutterfold' && index >= example.perPage ? normalizeQuarterTurn((r + 180) % 360) : r;
 						const placed = faceForSlot(
 							index,
 							example.perPage,
@@ -399,6 +425,7 @@ const CardGridExample = ({ large = false }: { large?: boolean }) => {
 								preserveAspectRatio={svgPreserveAspectRatioForImageFit(
 									normalizeCardImageFit(layout.imageFit)
 								)}
+								rotationDeg={rotationDeg}
 							/>
 						);
 					})}

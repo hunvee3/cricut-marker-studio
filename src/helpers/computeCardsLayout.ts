@@ -18,6 +18,7 @@ import {
 } from './cardSizes';
 import { computeCardGrid, maxCardsAlongAxis } from './computeCardGrid';
 import { getPortraitPageMm, type PageSize } from './pageSize';
+import { normalizeQuarterTurn } from './quarterTurn';
 
 export type CardsAdvancedSlot = CardSlotRect & { id: string };
 
@@ -75,6 +76,15 @@ const resolvedCardSize = (settings: CardsLayoutSettings) =>
 		settings.cardHeightMm
 	);
 
+export const resolvedSlotSize = (settings: CardsLayoutSettings) => {
+	const size = resolvedCardSize(settings);
+	const r = normalizeQuarterTurn(settings.cardRotation);
+	if (r === 90 || r === 270) {
+		return { widthMm: size.heightMm, heightMm: size.widthMm };
+	}
+	return size;
+};
+
 const resolvedSpacing = (settings: CardsLayoutSettings) => ({
 	bleedMm: nonNegativeMm(settings.bleedMm),
 	marginMm: nonNegativeMm(settings.marginMm),
@@ -86,7 +96,7 @@ export const resolvedGridCounts = (
 	settings: CardsLayoutSettings,
 	pageSize: PageSize = 'A4'
 ): { rows: number; cols: number } => {
-	const size = resolvedCardSize(settings);
+	const size = resolvedSlotSize(settings);
 	const spacing = resolvedSpacing(settings);
 	if (settings.autoGrid) {
 		return computeCardGrid({
@@ -116,7 +126,7 @@ export const resolveGutterfoldRows = (
 	settings: CardsLayoutSettings,
 	pageSize: PageSize = 'A4'
 ): GutterfoldRowsResult => {
-	const size = resolvedCardSize(settings);
+	const size = resolvedSlotSize(settings);
 	const spacing = resolvedSpacing(settings);
 	const maxRows = maxCardsAlongAxis(
 		getPortraitPageMm(pageSize).height,
@@ -211,7 +221,7 @@ const gutterfoldSlots = (
 	settings: CardsLayoutSettings,
 	pageSize: PageSize = 'A4'
 ): CardSlotRect[] => {
-	const size = resolvedCardSize(settings);
+	const size = resolvedSlotSize(settings);
 	const spacing = resolvedSpacing(settings);
 	const { cols } = resolvedGridCounts(settings, pageSize);
 	const { rows } = resolveGutterfoldRows(settings, pageSize);
@@ -248,7 +258,7 @@ const stackedSlot = (
 	settings: CardsLayoutSettings,
 	pageSize: PageSize = 'A4'
 ): CardSlotRect[] => {
-	const size = resolvedCardSize(settings);
+	const size = resolvedSlotSize(settings);
 	const spacing = resolvedSpacing(settings);
 	return gridSlots(
 		1,
@@ -290,7 +300,7 @@ const firstPageSlots = (
 			return advancedSlotsForLayout(advancedSlots);
 		case 'grid':
 		default: {
-			const size = resolvedCardSize(settings);
+			const size = resolvedSlotSize(settings);
 			const spacing = resolvedSpacing(settings);
 			const { rows, cols } = resolvedGridCounts(settings, pageSize);
 			return gridSlots(

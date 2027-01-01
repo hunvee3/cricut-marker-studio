@@ -1,6 +1,7 @@
 import type { CardImageFit, CardSlotRect } from '../cards/types';
 import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
 import { fitImageRect, normalizeCardImageFit } from './composeCardsSheets';
+import type { CardsSheetPlacement } from './composeCardsSheets';
 
 export type ExpandBleedInsets = {
 	left: number;
@@ -19,6 +20,22 @@ export const expandBleedInsets = (
 	right: Math.max(0, clip.xMm + clip.widthMm - (draw.xMm + draw.widthMm)),
 	bottom: Math.max(0, clip.yMm + clip.heightMm - (draw.yMm + draw.heightMm)),
 });
+
+/** Compute rotated placement geometry for a card slot. */
+export const rotatedPlacementGeometry = (
+	placement: Pick<CardsSheetPlacement, 'draw' | 'cardRotationDeg' | 'bleedMm'>
+): { draw: CardSlotRect; fitBox: CardSlotRect; insets: ExpandBleedInsets } => {
+	const cx = placement.draw.xMm + placement.draw.widthMm / 2;
+	const cy = placement.draw.yMm + placement.draw.heightMm / 2;
+	const swap = placement.cardRotationDeg === 90 || placement.cardRotationDeg === 270;
+	const widthMm = swap ? placement.draw.heightMm : placement.draw.widthMm;
+	const heightMm = swap ? placement.draw.widthMm : placement.draw.heightMm;
+	const draw: CardSlotRect = { xMm: cx - widthMm / 2, yMm: cy - heightMm / 2, widthMm, heightMm };
+	const b = placement.bleedMm;
+	const fitBox: CardSlotRect = { xMm: cx - widthMm / 2 - b, yMm: cy - heightMm / 2 - b, widthMm: widthMm + 2 * b, heightMm: heightMm + 2 * b };
+	const insets: ExpandBleedInsets = { left: b, right: b, top: b, bottom: b };
+	return { draw, fitBox, insets };
+};
 
 export type CardBleedStripUrls = {
 	left: string;
