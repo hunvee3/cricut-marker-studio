@@ -1,3 +1,4 @@
+import type { QuarterTurn } from '../helpers/quarterTurn';
 /** Shared Cards workspace types. Feature branches extend behavior, not these shapes. */
 
 export type CardSizePreset = 'poker' | 'euro' | 'custom';
@@ -40,6 +41,7 @@ export type CardsLayoutSettings = {
 	cardWidthMm: number;
 	cardHeightMm: number;
 	imageFit: CardImageFit;
+	cardRotation: QuarterTurn;
 	autoGrid: boolean;
 	rows: number;
 	cols: number;

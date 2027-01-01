@@ -51,6 +51,7 @@ import {
 } from '../../../helpers/computeCardsLayout';
 import { useI18n } from '../../../i18n/useI18n';
 import type { MessageKey } from '../../../i18n/messages';
+import { QUARTER_TURNS, normalizeQuarterTurn, type QuarterTurn } from '../../../helpers/quarterTurn';
 
 const parseMmField = (raw: string, fallback: number): number => {
 	if (raw.trim() === '') return fallback;
@@ -95,6 +96,13 @@ const IMAGE_FIT_OPTIONS: {
 	{ value: 'crop', labelKey: 'crop', helpKey: 'cropHelp' },
 	{ value: 'fit', labelKey: 'fit', helpKey: 'fitHelp' },
 ];
+
+const CARD_ROTATION_OPTIONS: Record<QuarterTurn, MessageKey> = {
+	0: 'cardRotation0',
+	90: 'cardRotation90',
+	180: 'cardRotation180',
+	270: 'cardRotation270',
+};
 
 const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const { t } = useI18n();
@@ -275,6 +283,10 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 
 	const handleImageFit = (imageFit: CardImageFit) => {
 		setLayout((prev) => ({ ...prev, imageFit }));
+	};
+
+	const handleCardRotation = (value: number) => {
+		setLayout((prev) => ({ ...prev, cardRotation: normalizeQuarterTurn(value) }));
 	};
 
 	const handleMode = (mode: LayoutMode) => {
@@ -615,6 +627,26 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 							{finiteOr(presetSize?.heightMm ?? layout.cardHeightMm, layout.cardHeightMm)} mm
 						</Typography>
 					)}
+
+					<FieldWithHelp
+						label={t('cardRotation')}
+						help={t('cardRotationHelp')}
+					>
+						<TextField
+							select
+							label={t('cardRotation')}
+							size="small"
+							fullWidth
+							value={normalizeQuarterTurn(layout.cardRotation)}
+							onChange={(e) => handleCardRotation(normalizeQuarterTurn(Number(e.target.value)))}
+						>
+							{QUARTER_TURNS.map((turn) => (
+								<MenuItem key={turn} value={turn}>
+									{t(CARD_ROTATION_OPTIONS[turn])}
+								</MenuItem>
+							))}
+						</TextField>
+					</FieldWithHelp>
 
 					<FieldWithHelp
 						label={t('imageFit')}
