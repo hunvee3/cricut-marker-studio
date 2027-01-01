@@ -1,10 +1,12 @@
 import { atom, useAtom } from 'jotai';
+import { DEFAULT_PAGE_SIZE, type PageSize } from '../../helpers/pageSize';
 
 export type Locale = 'en' | 'es';
 export type ColorMode = 'light' | 'dark';
 
 const LOCALE_KEY = 'pnp-mate.locale';
 const COLOR_MODE_KEY = 'pnp-mate.colorMode';
+const PAGE_SIZE_KEY = 'pnp-mate.pageSize';
 
 const readStored = (key: string): string | null => {
 	try {
@@ -34,8 +36,15 @@ const detectColorMode = (): ColorMode => {
 	return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
+export const detectPageSize = (): PageSize => {
+	const stored = readStored(PAGE_SIZE_KEY);
+	if (stored === 'A4' || stored === 'A3') return stored;
+	return DEFAULT_PAGE_SIZE;
+};
+
 export const localeAtom = atom<Locale>(detectLocale());
 export const colorModeAtom = atom<ColorMode>(detectColorMode());
+export const pageSizeAtom = atom<PageSize>(detectPageSize());
 
 export const useLocaleAtom = () => {
 	const [locale, setLocale] = useAtom(localeAtom);
@@ -55,6 +64,18 @@ export const useColorModeAtom = () => {
 		(next: ColorMode) => {
 			writeStored(COLOR_MODE_KEY, next);
 			setColorMode(next);
+		},
+	] as const;
+};
+
+export const usePageSizeAtom = () => {
+	const [pageSize, setPageSize] = useAtom(pageSizeAtom);
+	return [
+		pageSize,
+		(next: PageSize) => {
+			const value = next === 'A4' || next === 'A3' ? next : DEFAULT_PAGE_SIZE;
+			writeStored(PAGE_SIZE_KEY, value);
+			setPageSize(value);
 		},
 	] as const;
 };
