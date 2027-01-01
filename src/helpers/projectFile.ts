@@ -67,6 +67,7 @@ import {
 import imageCutterAtom from '../store/atoms/imageCutterAtom';
 import { createDefaultCutterSession } from '../cards/imageCutterDefaults';
 import type { CutterProjectState } from '../cards/imageCutterTypes';
+import { targetDpiAtom } from '../store/atoms/preferencesAtom';
 import {
 	buildCutterArchiveEntry,
 	parseCutterProject,
@@ -597,7 +598,7 @@ export const applyProject = async (
 	);
 	store.set(
 		imageCutterAtom,
-		await restoreCutterSession(opened.cutter, opened.cutterEntries)
+		await restoreCutterSession(opened.cutter, opened.cutterEntries, store.get(targetDpiAtom))
 	);
 	store.set(activeTabAtom, opened.activeTab);
 	store.set(projectMetaAtom, { name: opened.name, path: projectPath });

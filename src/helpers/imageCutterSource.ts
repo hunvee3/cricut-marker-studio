@@ -3,7 +3,7 @@ import {
 	DEFAULT_CUTTER_DPI,
 } from '../cards/imageCutterDefaults';
 import type { CutterMimeType, CutterSourceImage } from '../cards/imageCutterTypes';
-import { readImageDpi } from './imageCutterDpi';
+import { readImageDpiInfo } from './imageCutterDpi';
 import { renderCutterPdfPage } from './imageCutterPdf';
 
 export const CUTTER_IMAGE_ACCEPT =
@@ -46,9 +46,10 @@ export const loadCutterPdfPreview = async (
 	file: File,
 	previewPage: number,
 	cutFrom: number,
-	cutTo: number
+	cutTo: number,
+	dpi: number = DEFAULT_CUTTER_DPI
 ): Promise<CutterSourceImage> => {
-	const rendered = await renderCutterPdfPage(file, previewPage, DEFAULT_CUTTER_DPI);
+	const rendered = await renderCutterPdfPage(file, previewPage, dpi);
 	const page = clampCutterPage(previewPage, rendered.pageCount);
 	const from = clampCutterPage(Math.min(cutFrom, cutTo), rendered.pageCount);
 	const to = clampCutterPage(Math.max(cutFrom, cutTo), rendered.pageCount);
@@ -59,21 +60,22 @@ export const loadCutterPdfPreview = async (
 		mimeType: 'application/pdf',
 		pixelWidth: rendered.pixelWidth,
 		pixelHeight: rendered.pixelHeight,
-		dpi: DEFAULT_CUTTER_DPI,
+		dpi,
 		pageCount: rendered.pageCount,
 		previewPage: page,
 		cutFrom: from,
 		cutTo: to,
+		dpiFromMetadata: false,
 	};
 };
 
-export const loadCutterSource = async (file: File): Promise<CutterSourceImage> => {
+export const loadCutterSource = async (file: File, dpi: number = DEFAULT_CUTTER_DPI): Promise<CutterSourceImage> => {
 	const mimeType = cutterMimeType(file);
 	if (!mimeType) {
 		throw new Error('unsupported');
 	}
 	if (mimeType === 'application/pdf') {
-		return loadCutterPdfPreview(file, 1, 1, Number.MAX_SAFE_INTEGER);
+		return loadCutterPdfPreview(file, 1, 1, Number.MAX_SAFE_INTEGER, dpi);
 	}
 	const url = URL.createObjectURL(file);
 	try {
@@ -88,7 +90,7 @@ export const loadCutterSource = async (file: File): Promise<CutterSourceImage> =
 			mimeType,
 			pixelWidth: image.naturalWidth,
 			pixelHeight: image.naturalHeight,
-			dpi: await readImageDpi(file),
+			...(await readImageDpiInfo(file, dpi)),
 			...imagePageFields,
 		};
 	} catch (error) {
@@ -100,7 +102,8 @@ export const loadCutterSource = async (file: File): Promise<CutterSourceImage> =
 export const restoreCutterSource = async (
 	file: File,
 	mimeType: CutterMimeType,
-	pages?: { previewPage: number; cutFrom: number; cutTo: number }
+	pages?: { previewPage: number; cutFrom: number; cutTo: number },
+	dpi: number = DEFAULT_CUTTER_DPI
 ): Promise<CutterSourceImage> => {
 	const typed =
 		file.type === mimeType ? file : new File([file], file.name, { type: mimeType });
@@ -109,8 +112,9 @@ export const restoreCutterSource = async (
 			typed,
 			pages?.previewPage ?? 1,
 			pages?.cutFrom ?? 1,
-			pages?.cutTo ?? Number.MAX_SAFE_INTEGER
+			pages?.cutTo ?? Number.MAX_SAFE_INTEGER,
+			dpi
 		);
 	}
-	return loadCutterSource(typed);
+	return loadCutterSource(typed, dpi);
 };

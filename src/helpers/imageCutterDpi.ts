@@ -123,10 +123,16 @@ const readJpegDpi = (bytes: Uint8Array): number | null => {
 	return exifDpi;
 };
 
-export const readImageDpi = async (file: File): Promise<number> => {
+export const readImageDpiInfo = async (file: File, fallbackDpi: number = DEFAULT_CUTTER_DPI): Promise<{ dpi: number; dpiFromMetadata: boolean }> => {
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	const dpi = readPngDpi(bytes) ?? readJpegDpi(bytes);
-	return dpi ?? DEFAULT_CUTTER_DPI;
+	if (dpi !== null) return { dpi, dpiFromMetadata: true };
+	return { dpi: fallbackDpi, dpiFromMetadata: false };
+};
+
+export const readImageDpi = async (file: File, fallbackDpi: number = DEFAULT_CUTTER_DPI): Promise<number> => {
+	const { dpi } = await readImageDpiInfo(file, fallbackDpi);
+	return dpi;
 };
 
 export const mmToPx = (mm: number, dpi: number): number => Math.round((mm * dpi) / 25.4);

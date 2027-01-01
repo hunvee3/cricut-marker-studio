@@ -17,7 +17,7 @@ import { useCalibrationFlipAtom } from '../../store/atoms/calibrationFlipAtom';
 import { resolveCalibrationPageSize } from '../../helpers/resolveCalibrationPageSize';
 import type { MainPDF } from '../../store/atoms/mainPDFAtom';
 import { getPortraitPagePt } from '../../helpers/pageSize';
-import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
+import { usePageSizeAtom, useTargetDpiAtom } from '../../store/atoms/preferencesAtom';
 import AppDialog from './AppDialog';
 import { useI18n } from '../../i18n/useI18n';
 
@@ -31,6 +31,7 @@ type Props = {
 const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 	const { t } = useI18n();
 	const [pageSize] = usePageSizeAtom();
+	const [targetDpi] = useTargetDpiAtom();
 	const [flipStyle, setFlipStyle] = useCalibrationFlipAtom();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,8 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 			const bytes = await buildCalibrationPdf(
 				size?.widthPt ?? fallback.width,
 				size?.heightPt ?? fallback.height,
-				flipStyle
+				flipStyle,
+				targetDpi
 			);
 			const url = URL.createObjectURL(
 				new Blob([bytes as BlobPart], { type: 'application/pdf' })

@@ -17,7 +17,7 @@ import { accents, sectionCardSx } from '../../theme/accents';
 import { useCardsDeckAtom } from '../../store/atoms/cardsDeckAtom';
 import { useCardsLayoutAtom } from '../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../store/atoms/cardsAdvancedSlotsAtom';
-import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
+import { usePageSizeAtom, useTargetDpiAtom } from '../../store/atoms/preferencesAtom';
 import generateCardsPdf from '../../helpers/generateCardsPdf';
 import { useI18n } from '../../i18n/useI18n';
 
@@ -27,6 +27,7 @@ const CardsWorkspace = () => {
 	const [layout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
 	const [pageSize] = usePageSizeAtom();
+	const [targetDpi] = useTargetDpiAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const [previewOpen, setPreviewOpen] = useState(false);
@@ -42,7 +43,8 @@ const CardsWorkspace = () => {
 				layout,
 				advancedSlots,
 				setProgress,
-				pageSize
+				pageSize,
+				targetDpi
 			);
 			window.open(outputUrl, '_blank');
 		} catch (error) {
