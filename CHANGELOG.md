@@ -6,16 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added
-
-- Global Card Rotation (90° Increments): 0°/90°/180°/270° card rotation in Cards Size & Layout, persisted per project, applied to slot packing, duplex/gutterfold composition, previews, bleed strips, and PDF export ([#29](https://github.com/hunvee3/pnp-studio/pull/29)).
-
 ## 2027-01-01
 
 ### Added
 
 - A3 page size support and a Preferences modal.
 - Target DPI selection with `150`, `300` (default), and `600` DPI in Preferences, applied to Image Cutter and all PDF generation features.
+- Global Card Rotation (90° Increments): 0°/90°/180°/270° card rotation in Cards Size & Layout, persisted per project, applied to slot packing, duplex/gutterfold composition, previews, bleed strips, and PDF export ([#29](https://github.com/hunvee3/pnp-studio/pull/29)).
 
 ### Removed
 
