@@ -89,7 +89,7 @@ export const en = {
 	skewHelp: 'Skew — top fixed; negative bottom left, positive right',
 	printCalibrationSheet: 'Print calibration sheet',
 	calibrationIntro:
-		"Prints a 2-page sheet (front and back) with nine marks. The front has 1 mm graduations on every mark and mm rulers, so you can measure without a ruler. The sheet uses your main PDF's page size, or A4 when none is loaded.",
+		"Prints a 2-page sheet (front and back) with nine marks. The front has 1 mm graduations on every mark and mm rulers, so you can measure without a ruler. The sheet uses your main PDF's page size, or {pageSize} when none is loaded.",
 	duplexFlip: 'Duplex flip',
 	longEdge: 'Long edge',
 	longEdgeHelp: 'Duplex flip along the long edge of the sheet.',
@@ -143,7 +143,7 @@ export const en = {
 	moveMarkerDown: 'Move marker down',
 	moveMarkerRight: 'Move marker right',
 	cropOverflowWarning:
-		'Main content is larger than A4 after rotation. Overflow will be cropped equally from opposite edges. Generate is still available.',
+		'Main content is larger than {pageSize} after rotation. Overflow will be cropped equally from opposite edges. Generate is still available.',
 	cutCount: '{count} cut',
 	cutCountPlural: '{count} cuts',
 	overlayPreviewCutAria:
@@ -161,11 +161,11 @@ export const en = {
 	layout: 'Layout',
 	contentHeight: 'Content height (mm)',
 	contentHeightHelp:
-		'Scale each booklet page to this height. Oversized values are clamped to fit A4 landscape.',
+		'Scale each booklet page to this height. Oversized values are clamped to fit {pageSize} landscape.',
 	interPageGap: 'Inter-page gap (mm)',
 	interPageGapHelp:
 		'0 keeps pages touching. Negative values overlap. Positive values separate the pages.',
-	layoutAdjustedA4: 'Layout adjusted to fit A4 landscape.',
+	layoutAdjustedA4: 'Layout adjusted to fit {pageSize} landscape.',
 	sheetPreview: 'Sheet preview',
 	generateBooklet: 'Generate booklet',
 	bookletGenerationFailed: 'Booklet generation failed. Please try again.',
@@ -537,7 +537,7 @@ export const es: Record<MessageKey, string> = {
 	skewHelp: 'Sesgo: la parte superior queda fija; negativo abajo a la izquierda, positivo a la derecha',
 	printCalibrationSheet: 'Imprimir hoja de calibración',
 	calibrationIntro:
-		'Imprime una hoja de 2 páginas (anverso y reverso) con nueve marcas. El anverso tiene graduaciones de 1 mm en cada marca y reglas en mm, para medir sin regla. La hoja usa el tamaño de página de tu PDF principal, o A4 si no hay ninguno cargado.',
+		'Imprime una hoja de 2 páginas (anverso y reverso) con nueve marcas. El anverso tiene graduaciones de 1 mm en cada marca y reglas en mm, para medir sin regla. La hoja usa el tamaño de página de tu PDF principal, o {pageSize} si no hay ninguno cargado.',
 	duplexFlip: 'Volteo dúplex',
 	longEdge: 'Borde largo',
 	longEdgeHelp: 'Volteo dúplex por el borde largo de la hoja.',
@@ -592,7 +592,7 @@ export const es: Record<MessageKey, string> = {
 	moveMarkerDown: 'Mover marcador hacia abajo',
 	moveMarkerRight: 'Mover marcador a la derecha',
 	cropOverflowWarning:
-		'El contenido principal es más grande que A4 después de girar. El exceso se recortará por igual en bordes opuestos. Generar sigue disponible.',
+		'El contenido principal es más grande que {pageSize} después de girar. El exceso se recortará por igual en bordes opuestos. Generar sigue disponible.',
 	cutCount: '{count} corte',
 	cutCountPlural: '{count} cortes',
 	overlayPreviewCutAria:
@@ -611,11 +611,11 @@ export const es: Record<MessageKey, string> = {
 	layout: 'Diseño',
 	contentHeight: 'Altura del contenido (mm)',
 	contentHeightHelp:
-		'Escala cada página del cuadernillo a esta altura. Los valores excesivos se ajustan para caber en A4 horizontal.',
+		'Escala cada página del cuadernillo a esta altura. Los valores excesivos se ajustan para caber en {pageSize} horizontal.',
 	interPageGap: 'Separación entre páginas (mm)',
 	interPageGapHelp:
 		'0 deja las páginas en contacto. Los valores negativos las superponen. Los positivos las separan.',
-	layoutAdjustedA4: 'Diseño ajustado para caber en A4 horizontal.',
+	layoutAdjustedA4: 'Diseño ajustado para caber en {pageSize} horizontal.',
 	sheetPreview: 'Vista previa de la hoja',
 	generateBooklet: 'Generar cuadernillo',
 	bookletGenerationFailed: 'La generación del cuadernillo falló. Inténtalo de nuevo.',

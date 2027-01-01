@@ -1,12 +1,11 @@
 import { PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import type { BookletSourcePdf } from '../store/atoms/bookletSourcePdfAtom';
 import {
-	A4_LANDSCAPE_HEIGHT_PT,
-	A4_LANDSCAPE_WIDTH_PT,
 	computeBookletLayout,
 	type BookletLayoutResult,
 	type BookletRect,
 } from './computeBookletLayout';
+import type { PageSize } from './pageSize';
 import {
 	buildBookletImposition,
 	slotsForSheetSide,
@@ -66,7 +65,7 @@ const drawSheetSide = async (
 	leftPageNumber: number | null,
 	rightPageNumber: number | null
 ) => {
-	const page = outDoc.addPage([A4_LANDSCAPE_WIDTH_PT, A4_LANDSCAPE_HEIGHT_PT]);
+	const page = outDoc.addPage([layout.sheetWidthPt, layout.sheetHeightPt]);
 
 	if (leftPageNumber != null) {
 		const src = sourceDoc.getPage(leftPageNumber - 1);
@@ -103,7 +102,8 @@ const generateBooklet = async (
 	source: BookletSourcePdf,
 	contentHeightMm: number,
 	gapMm: number,
-	onProgress?: BookletGenerateProgress
+	onProgress?: BookletGenerateProgress,
+	pageSize: PageSize = 'A4'
 ): Promise<string> => {
 	onProgress?.(6);
 	const bytes = await source.file.arrayBuffer();
@@ -115,6 +115,7 @@ const generateBooklet = async (
 		gapMm,
 		sourcePageWidthPt: source.pageWidthPt,
 		sourcePageHeightPt: source.pageHeightPt,
+		pageSize,
 	});
 
 	const { sheetCount, slots } = buildBookletImposition(source.pageCount);
