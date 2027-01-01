@@ -18,6 +18,8 @@ import {
 	CUTTING_CROSS_RGB,
 	CUTTING_CROSS_STROKE_PT,
 } from './bookletMarks';
+import { DEFAULT_TARGET_DPI, type TargetDpi } from './targetDpi';
+import { rasterizePdfBytesAtDpi } from './rasterizePdfAtDpi';
 
 export type BookletGenerateProgress = (percent: number) => void;
 
@@ -103,7 +105,8 @@ const generateBooklet = async (
 	contentHeightMm: number,
 	gapMm: number,
 	onProgress?: BookletGenerateProgress,
-	pageSize: PageSize = 'A4'
+	pageSize: PageSize = 'A4',
+	targetDpi: TargetDpi = DEFAULT_TARGET_DPI
 ): Promise<string> => {
 	onProgress?.(6);
 	const bytes = await source.file.arrayBuffer();
@@ -141,9 +144,12 @@ const generateBooklet = async (
 	}
 
 	onProgress?.(96);
-	const pdfBytes = (await outDoc.save()) as BlobPart;
+	let pdfBytes: Uint8Array = await outDoc.save();
+	if (targetDpi !== DEFAULT_TARGET_DPI) {
+		pdfBytes = await rasterizePdfBytesAtDpi(pdfBytes, targetDpi, { format: 'jpeg', quality: 0.92, onProgress: f => onProgress?.(96 + Math.floor(f * 3)) });
+	}
 	onProgress?.(100);
-	const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+	const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
 	return URL.createObjectURL(blob);
 };
 
