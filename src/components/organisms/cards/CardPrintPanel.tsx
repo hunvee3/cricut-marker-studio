@@ -17,8 +17,10 @@ import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
 import { DEFAULT_CARDS_LAYOUT } from '../../../cards/defaults';
 import type { CardBleedMode, DuplexFlip } from '../../../cards/types';
-import { finiteOr, nonNegativeMm, sizeForPreset } from '../../../helpers/cardSizes';
+import { finiteOr, nonNegativeMm } from '../../../helpers/cardSizes';
 import { computeCardGrid } from '../../../helpers/computeCardGrid';
+import { resolvedSlotSize } from '../../../helpers/computeCardsLayout';
+import { usePageSizeAtom } from '../../../store/atoms/preferencesAtom';
 import {
 	normalizeCardBleedMode,
 	normalizeDuplexFlip,
@@ -71,6 +73,7 @@ const BLEED_MODE_OPTIONS: {
 const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [bleedDraft, setBleedDraft] = useState(
 		String(clampSpacingMm(layout.bleedMm, DEFAULT_CARDS_LAYOUT.bleedMm))
 	);
@@ -107,11 +110,7 @@ const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
 		setLayout((prev) => {
 			const next = { ...prev, [key]: value };
 			if (!prev.autoGrid) return next;
-			const size = sizeForPreset(
-				prev.sizePreset,
-				prev.cardWidthMm,
-				prev.cardHeightMm
-			);
+			const size = resolvedSlotSize(next);
 			const grid = computeCardGrid({
 				cardWidthMm: size.widthMm,
 				cardHeightMm: size.heightMm,
@@ -119,6 +118,7 @@ const CardPrintPanel = ({ embedded = false }: { embedded?: boolean }) => {
 				marginMm: next.marginMm,
 				gapXMm: next.gapXMm,
 				gapYMm: next.gapYMm,
+				pageSize,
 			});
 			return { ...next, rows: grid.rows, cols: grid.cols };
 		});
