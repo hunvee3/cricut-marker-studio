@@ -279,6 +279,12 @@ export const en = {
 	imageFit: 'Image fit',
 	imageFitHelp:
 		'How to place the image when its proportions differ from the card size. Stretch is the default.',
+	cardRotation: 'Card rotation',
+	cardRotationHelp: 'Rotates all cards clockwise. At 90° and 270°, card slots swap width and height. Sheet orientation does not change.',
+	cardRotation0: '0°',
+	cardRotation90: '90°',
+	cardRotation180: '180°',
+	cardRotation270: '270°',
 	stretch: 'Stretch',
 	stretchHelp:
 		'Fill the card by stretching the image. The whole image stays visible and may distort.',
@@ -737,6 +743,12 @@ export const es: Record<MessageKey, string> = {
 	imageFit: 'Ajuste de imagen',
 	imageFitHelp:
 		'Cómo colocar la imagen cuando sus proporciones no coinciden con el tamaño de la carta. Estirar es el valor predeterminado.',
+	cardRotation: 'Rotación de cartas',
+	cardRotationHelp: 'Gira todas las cartas en sentido horario. A 90° y 270°, los huecos de las cartas intercambian ancho y alto. La orientación de la hoja no cambia.',
+	cardRotation0: '0°',
+	cardRotation90: '90°',
+	cardRotation180: '180°',
+	cardRotation270: '270°',
 	stretch: 'Estirar',
 	stretchHelp:
 		'Llena la carta estirando la imagen. Toda la imagen sigue visible y puede deformarse.',

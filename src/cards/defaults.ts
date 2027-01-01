@@ -13,6 +13,7 @@ export const DEFAULT_CARDS_LAYOUT: CardsLayoutSettings = {
 	cardWidthMm: POKER_WIDTH_MM,
 	cardHeightMm: POKER_HEIGHT_MM,
 	imageFit: 'stretch',
+	cardRotation: 0,
 	autoGrid: true,
 	rows: 3,
 	cols: 3,
