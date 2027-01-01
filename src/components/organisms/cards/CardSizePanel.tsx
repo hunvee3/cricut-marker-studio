@@ -47,6 +47,8 @@ import {
 	resolveGutterfoldRows,
 	sanitizeAdvancedSlot,
 	setCardsAdvancedSlotsCache,
+	resolvedSlotSize,
+	resolvedGridCounts,
 	type CardsAdvancedSlot,
 } from '../../../helpers/computeCardsLayout';
 import { useI18n } from '../../../i18n/useI18n';
@@ -169,9 +171,12 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 			layout.cardWidthMm,
 			layout.cardHeightMm
 		);
+		const turn = normalizeQuarterTurn(layout.cardRotation);
+		const slotWidthMm = turn === 90 || turn === 270 ? size.heightMm : size.widthMm;
+		const slotHeightMm = turn === 90 || turn === 270 ? size.widthMm : size.heightMm;
 		const grid = computeCardGrid({
-			cardWidthMm: size.widthMm,
-			cardHeightMm: size.heightMm,
+			cardWidthMm: slotWidthMm,
+			cardHeightMm: slotHeightMm,
 			bleedMm: layout.bleedMm,
 			marginMm: layout.marginMm,
 			gapXMm: layout.gapXMm,
@@ -196,8 +201,8 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				prev.cardHeightMm
 			);
 			const nextGrid = computeCardGrid({
-				cardWidthMm: nextSize.widthMm,
-				cardHeightMm: nextSize.heightMm,
+				cardWidthMm: resolvedSlotSize(prev).widthMm,
+				cardHeightMm: resolvedSlotSize(prev).heightMm,
 				bleedMm: prev.bleedMm,
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
@@ -217,6 +222,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 		layout.sizePreset,
 		layout.cardWidthMm,
 		layout.cardHeightMm,
+		layout.cardRotation,
 		layout.bleedMm,
 		layout.marginMm,
 		layout.gapXMm,
@@ -237,9 +243,10 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				cardHeightMm: size.heightMm,
 			};
 			if (!prev.autoGrid) return next;
+			const slot = resolvedSlotSize(next);
 			const grid = computeCardGrid({
-				cardWidthMm: size.widthMm,
-				cardHeightMm: size.heightMm,
+				cardWidthMm: slot.widthMm,
+				cardHeightMm: slot.heightMm,
 				bleedMm: prev.bleedMm,
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
@@ -254,14 +261,9 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 		setLayout((prev) => {
 			const next = { ...prev, [key]: value };
 			if (!prev.autoGrid) return next;
-			const size = sizeForPreset(
-				prev.sizePreset,
-				prev.cardWidthMm,
-				prev.cardHeightMm
-			);
 			const grid = computeCardGrid({
-				cardWidthMm: size.widthMm,
-				cardHeightMm: size.heightMm,
+				cardWidthMm: resolvedSlotSize(prev).widthMm,
+				cardHeightMm: resolvedSlotSize(prev).heightMm,
 				bleedMm: prev.bleedMm,
 				marginMm: prev.marginMm,
 				gapXMm: next.gapXMm,
@@ -286,7 +288,12 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 	};
 
 	const handleCardRotation = (value: number) => {
-		setLayout((prev) => ({ ...prev, cardRotation: normalizeQuarterTurn(value) }));
+		setLayout((prev) => {
+			const next = { ...prev, cardRotation: normalizeQuarterTurn(value) };
+			if (!prev.autoGrid) return next;
+			const grid = resolvedGridCounts(next, pageSize);
+			return { ...next, rows: grid.rows, cols: grid.cols };
+		});
 	};
 
 	const handleMode = (mode: LayoutMode) => {
@@ -411,9 +418,15 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				prev.cardWidthMm,
 				prev.cardHeightMm
 			);
-			const grid = computeCardGrid({
+			const next = {
+				...prev,
 				cardWidthMm: size.widthMm,
 				cardHeightMm: size.heightMm,
+			};
+			const slot = resolvedSlotSize(next);
+			const grid = computeCardGrid({
+				cardWidthMm: slot.widthMm,
+				cardHeightMm: slot.heightMm,
 				bleedMm: prev.bleedMm,
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
@@ -421,10 +434,8 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				pageSize,
 			});
 			return {
-				...prev,
+				...next,
 				autoGrid: true,
-				cardWidthMm: size.widthMm,
-				cardHeightMm: size.heightMm,
 				rows: grid.rows,
 				cols: grid.cols,
 			};

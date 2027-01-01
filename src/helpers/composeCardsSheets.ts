@@ -24,6 +24,8 @@ import {
 	resolvedGridCounts,
 } from './computeCardsLayout';
 import { pairCardFaces, type PairedCardFace } from './pairCardFaces';
+import type { QuarterTurn } from './quarterTurn';
+import { normalizeQuarterTurn } from './quarterTurn';
 import type { PageSize } from './pageSize';
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -38,6 +40,7 @@ export type CardsSheetPlacement = {
 	asset: CardImageAsset | null;
 	mirrorX: boolean;
 	mirrorY: boolean;
+	cardRotationDeg: QuarterTurn;
 	/** Full trim-plus-bleed box used to place the artwork. */
 	fitBox: CardSlotRect;
 	/** Visible bleed box, limited so neighbouring cards do not overlap. */
@@ -316,22 +319,24 @@ const columnsForMirror = (
 	return Math.max(1, resolvedGridCounts(settings, pageSize).cols);
 };
 
-const identityDraw = (slot: CardSlotRect): TransformedBackRect => ({
+const identityDraw = (slot: CardSlotRect, rotationDeg: number): TransformedBackRect => ({
 	xMm: slot.xMm,
 	yMm: slot.yMm,
 	widthMm: slot.widthMm,
 	heightMm: slot.heightMm,
-	rotationDeg: 0,
+	rotationDeg: rotationDeg,
 });
 
 const gutterfoldBackDraw = (
 	slot: CardSlotRect,
-	settings: CardsLayoutSettings
+	settings: CardsLayoutSettings,
+	cardRotationDeg: QuarterTurn
 ): TransformedBackRect => {
+	const r = normalizeQuarterTurn((cardRotationDeg + 180) % 360);
 	const aligned = applyBackTransform(slot, settings);
 	return {
 		...aligned,
-		rotationDeg: aligned.rotationDeg + 180,
+		rotationDeg: aligned.rotationDeg + r,
 	};
 };
 
@@ -345,16 +350,18 @@ const emptyBox = (slot: CardSlotRect): CardSlotRect => ({
 const placeFront = (
 	slot: CardSlotRect,
 	asset: CardImageAsset | null,
-	bleedMm: number
+	bleedMm: number,
+	cardRotationDeg: QuarterTurn
 ): CardsSheetPlacement => ({
 	trim: slot,
-	draw: identityDraw(slot),
+	draw: identityDraw(slot, cardRotationDeg),
 	bleedMm,
 	asset,
 	mirrorX: false,
 	mirrorY: false,
 	fitBox: emptyBox(slot),
 	clipBox: emptyBox(slot),
+	cardRotationDeg,
 });
 
 const placeDuplexBack = (
@@ -364,15 +371,24 @@ const placeDuplexBack = (
 	bleedMm: number
 ): CardsSheetPlacement => {
 	const flip = normalizeDuplexFlip(settings.duplexFlip);
+	const r = normalizeQuarterTurn(settings.cardRotation);
+	let cardRotationDeg: QuarterTurn;
+	if (flip === 'long-edge') {
+		cardRotationDeg = normalizeQuarterTurn((360 - r) % 360);
+	} else {
+		cardRotationDeg = r;
+	}
+	const aligned = applyBackTransform(slot, settings);
 	return {
 		trim: slot,
-		draw: applyBackTransform(slot, settings),
+		draw: { ...aligned, rotationDeg: cardRotationDeg + aligned.rotationDeg },
 		bleedMm,
 		asset,
 		mirrorX: false,
 		mirrorY: flip === 'short-edge',
 		fitBox: emptyBox(slot),
 		clipBox: emptyBox(slot),
+		cardRotationDeg,
 	};
 };
 
@@ -381,16 +397,20 @@ const placeGutterfoldBack = (
 	asset: CardImageAsset | null,
 	settings: CardsLayoutSettings,
 	bleedMm: number
-): CardsSheetPlacement => ({
-	trim: slot,
-	draw: gutterfoldBackDraw(slot, settings),
-	bleedMm,
-	asset,
-	mirrorX: false,
-	mirrorY: false,
-	fitBox: emptyBox(slot),
-	clipBox: emptyBox(slot),
-});
+): CardsSheetPlacement => {
+	const r = normalizeQuarterTurn(settings.cardRotation);
+	return {
+		trim: slot,
+		draw: gutterfoldBackDraw(slot, settings, r),
+		bleedMm,
+		asset,
+		mirrorX: false,
+		mirrorY: false,
+		fitBox: emptyBox(slot),
+		clipBox: emptyBox(slot),
+		cardRotationDeg: normalizeQuarterTurn((r + 180) % 360),
+	};
+};
 
 const withBleedBoxes = (
 	placements: CardsSheetPlacement[],
@@ -494,7 +514,7 @@ export const composeCardsSheets = (
 			const placements: CardsSheetPlacement[] = [];
 			frontSlots.forEach((slot, index) => {
 				placements.push(
-					placeFront(slot, faces[index]?.front ?? null, bleedMm)
+					placeFront(slot, faces[index]?.front ?? null, bleedMm, normalizeQuarterTurn(settings.cardRotation))
 				);
 			});
 			if (paired.usesBacks) {
@@ -524,7 +544,7 @@ export const composeCardsSheets = (
 
 		const frontPlacements = withBleedBoxes(
 			page.slots.map((slot, index) =>
-				placeFront(slot, faces[index]?.front ?? null, bleedMm)
+				placeFront(slot, faces[index]?.front ?? null, bleedMm, normalizeQuarterTurn(settings.cardRotation))
 			),
 			page.pageWidthMm,
 			page.pageHeightMm
