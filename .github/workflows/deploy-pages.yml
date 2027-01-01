@@ -1,9 +1,9 @@
 name: Deploy to GitHub Pages
 
-# Each deployment publishes main, staging, develop, and open feature previews together.
+# Each deployment publishes main, develop, and open feature previews together.
 on:
   push:
-    branches: [main, staging, develop, 'feature/*']
+    branches: [main, develop, 'feature/*']
   pull_request:
     branches: [develop]
     types: [opened, synchronize, reopened, closed]
@@ -87,9 +87,9 @@ jobs:
           build_env main /pnp-studio/ site
 
           # Always replace the preview directories with their own environment builds.
-          rm -rf site/staging site/develop site/preview
+          rm -rf site/develop site/preview
 
-          for branch in staging develop; do
+          for branch in develop; do
             if [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
               build_env "$branch" "/pnp-studio/$branch/" "site/$branch"
             else
