@@ -1,14 +1,15 @@
 import 'pdfjs-dist/build/pdf.worker.min.mjs';
 import * as pdfjsLib from 'pdfjs-dist';
-import { Box, CssBaseline, Switch, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Button, CssBaseline, Switch, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import logo from './assets/pnp-studio-logo.svg';
 import { useI18n } from './i18n/useI18n';
 import { useActiveTabAtom, type WorkspaceTab } from './store/atoms/projectAtoms';
 import { useColorModeAtom } from './store/atoms/preferencesAtom';
 import ProjectMenu from './components/molecules/ProjectMenu';
+import PreferencesDialog from './components/molecules/PreferencesDialog';
 import MarkersWorkspace from './components/organisms/MarkersWorkspace';
 import BookletWorkspace from './components/organisms/BookletWorkspace';
 import CardsWorkspace from './components/organisms/CardsWorkspace';
@@ -24,6 +25,7 @@ function App() {
 	const [tab, setTab] = useActiveTabAtom();
 	const { t, locale, setLocale } = useI18n();
 	const [colorMode, setColorMode] = useColorModeAtom();
+	const [preferencesOpen, setPreferencesOpen] = useState(false);
 	const theme = useMemo(() => createAppTheme(colorMode), [colorMode]);
 
 	useEffect(() => {
@@ -147,9 +149,26 @@ function App() {
 							</Tooltip>
 						</Box>
 					</Box>
-					<Box sx={{ mb: 1 }}>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
 						<ProjectMenu />
+						<Button
+							onClick={() => setPreferencesOpen(true)}
+							sx={{
+								minWidth: 0,
+								minHeight: 36,
+								px: 1.25,
+								flexShrink: 0,
+								color: 'text.primary',
+								'&:hover': { bgcolor: 'action.hover' },
+							}}
+						>
+							{t('preferencesMenu')}
+						</Button>
 					</Box>
+					<PreferencesDialog
+						open={preferencesOpen}
+						onClose={() => setPreferencesOpen(false)}
+					/>
 					<Tabs
 						value={tab}
 						onChange={(_, next: WorkspaceTab) => setTab(next)}

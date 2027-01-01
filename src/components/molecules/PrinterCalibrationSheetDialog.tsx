@@ -14,14 +14,12 @@ import { HelpLabel } from '../atoms/FieldWithHelp';
 import { buildCalibrationPdf } from '../../helpers/buildCalibrationPdf';
 import type { FlipStyle } from '../../helpers/calibrationTypes';
 import { useCalibrationFlipAtom } from '../../store/atoms/calibrationFlipAtom';
-import { MM_TO_PT } from '../../helpers/mmToPdfPoints';
 import { resolveCalibrationPageSize } from '../../helpers/resolveCalibrationPageSize';
 import type { MainPDF } from '../../store/atoms/mainPDFAtom';
+import { getPortraitPagePt } from '../../helpers/pageSize';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import AppDialog from './AppDialog';
 import { useI18n } from '../../i18n/useI18n';
-
-const A4_WIDTH_PT = 210 * MM_TO_PT;
-const A4_HEIGHT_PT = 297 * MM_TO_PT;
 
 type Props = {
 	open: boolean;
@@ -32,6 +30,7 @@ type Props = {
 /** Prints a 2-page calibration sheet with graduated marks so offsets can be measured by hand. */
 const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 	const { t } = useI18n();
+	const [pageSize] = usePageSizeAtom();
 	const [flipStyle, setFlipStyle] = useCalibrationFlipAtom();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -41,9 +40,10 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 		setError(null);
 		try {
 			const size = await resolveCalibrationPageSize(mainPdf);
+			const fallback = getPortraitPagePt(pageSize);
 			const bytes = await buildCalibrationPdf(
-				size?.widthPt ?? A4_WIDTH_PT,
-				size?.heightPt ?? A4_HEIGHT_PT,
+				size?.widthPt ?? fallback.width,
+				size?.heightPt ?? fallback.height,
 				flipStyle
 			);
 			const url = URL.createObjectURL(
@@ -63,7 +63,7 @@ const PrinterCalibrationSheetDialog = ({ open, onClose, mainPdf }: Props) => {
 			<DialogContent dividers>
 				<Stack spacing={1.75}>
 					<Typography variant="body2">
-						{t('calibrationIntro')}
+						{t('calibrationIntro', { pageSize })}
 					</Typography>
 
 					<Stack spacing={0.75}>

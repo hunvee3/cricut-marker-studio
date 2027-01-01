@@ -14,6 +14,7 @@ import { useCutRegionsAtom } from '../../store/atoms/cutRegionsAtom';
 import { usePrinterTransformAtom } from '../../store/atoms/printerTransformAtom';
 import { useMainRotationAtom } from '../../store/atoms/mainRotationAtom';
 import { useMarkerRotationAtom } from '../../store/atoms/markerRotationAtom';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import { useI18n } from '../../i18n/useI18n';
 
 const MarkersWorkspace = () => {
@@ -26,6 +27,7 @@ const MarkersWorkspace = () => {
 	const [printerTransform] = usePrinterTransformAtom();
 	const [mainRotation] = useMainRotationAtom();
 	const [markerRotation] = useMarkerRotationAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [, setOutputPDF] = useOutputPDFAtom();
 	const [loading, setLoading] = useState(false);
 	const [progress, setProgress] = useState(0);
@@ -46,6 +48,7 @@ const MarkersWorkspace = () => {
 					printerCompensation: printerTransform,
 					mainRotation,
 					markerRotation,
+					pageSize,
 				}
 			);
 			setOutputPDF(outputUrl);

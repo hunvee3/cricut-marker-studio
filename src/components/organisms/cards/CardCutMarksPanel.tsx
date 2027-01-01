@@ -7,6 +7,7 @@ import CardsPanelSection from './CardsPanelSection';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../../store/atoms/cardsAdvancedSlotsAtom';
+import { usePageSizeAtom } from '../../../store/atoms/preferencesAtom';
 import { DEFAULT_CARDS_LAYOUT } from '../../../cards/defaults';
 import type { CutMarkStyle } from '../../../cards/types';
 import { isCutMarkStyle, normalizeCutMarkColor } from '../../../helpers/cardCutMarks';
@@ -50,6 +51,7 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
 	const [advancedSlots] = useCardsAdvancedSlotsAtom();
+	const [pageSize] = usePageSizeAtom();
 	const style = resolveCutMarkStyle(layout.cutMarks);
 	const color = normalizeCutMarkColor(layout.cutMarkColor);
 	const [colorDraft, setColorDraft] = useState(color);
@@ -60,12 +62,12 @@ const CardCutMarksPanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const [radiusDraft, setRadiusDraft] = useState(formatCutGridMm(radiusMm));
 
 	const slots = useMemo(
-		() => firstSheetCutSlots(layout, advancedSlots),
-		[layout, advancedSlots]
+		() => firstSheetCutSlots(layout, advancedSlots, pageSize),
+		[layout, advancedSlots, pageSize]
 	);
 	const drawing = useMemo(
-		() => buildCutGridDrawing(layout, advancedSlots, radiusMm),
-		[layout, advancedSlots, radiusMm]
+		() => buildCutGridDrawing(layout, advancedSlots, radiusMm, pageSize),
+		[layout, advancedSlots, radiusMm, pageSize]
 	);
 
 	useEffect(() => {

@@ -18,6 +18,7 @@ import { useBookletContentHeightMmAtom } from '../../store/atoms/bookletContentH
 import { useBookletGapMmAtom } from '../../store/atoms/bookletGapMmAtom';
 import { loadBookletSourceMeta } from '../../helpers/loadBookletSourceMeta';
 import { computeBookletLayout } from '../../helpers/computeBookletLayout';
+import { usePageSizeAtom } from '../../store/atoms/preferencesAtom';
 import { useI18n } from '../../i18n/useI18n';
 
 const Section = ({
@@ -65,6 +66,7 @@ const BookletSettings = () => {
 	const [source, setSource] = useBookletSourcePdfAtom();
 	const [contentHeightMm, setContentHeightMm] = useBookletContentHeightMmAtom();
 	const [gapMm, setGapMm] = useBookletGapMmAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [heightDraft, setHeightDraft] = useState(String(contentHeightMm));
 	const [gapDraft, setGapDraft] = useState(String(gapMm));
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -85,8 +87,9 @@ const BookletSettings = () => {
 			gapMm,
 			sourcePageWidthPt: source.pageWidthPt,
 			sourcePageHeightPt: source.pageHeightPt,
+			pageSize,
 		});
-	}, [source, contentHeightMm, gapMm]);
+	}, [source, contentHeightMm, gapMm, pageSize]);
 
 	const handleFile = async (file: File, path: string | null) => {
 		setLoadError(null);
@@ -157,7 +160,7 @@ const BookletSettings = () => {
 				<Stack spacing={1.5}>
 					<FieldWithHelp
 						label={t('contentHeight')}
-						help={t('contentHeightHelp')}
+						help={t('contentHeightHelp', { pageSize })}
 					>
 						<TextField
 							label={t('contentHeight')}
@@ -186,7 +189,7 @@ const BookletSettings = () => {
 						/>
 					</FieldWithHelp>
 					{layout?.layoutClamped && (
-						<Alert severity="warning">{t('layoutAdjustedA4')}</Alert>
+						<Alert severity="warning">{t('layoutAdjustedA4', { pageSize })}</Alert>
 					)}
 				</Stack>
 			</Section>

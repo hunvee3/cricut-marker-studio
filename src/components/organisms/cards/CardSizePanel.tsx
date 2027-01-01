@@ -21,6 +21,7 @@ import CardGridExample from '../../molecules/CardGridExample';
 import { accents } from '../../../theme/accents';
 import { useCardsLayoutAtom } from '../../../store/atoms/cardsLayoutAtom';
 import { useCardsAdvancedSlotsAtom } from '../../../store/atoms/cardsAdvancedSlotsAtom';
+import { usePageSizeAtom } from '../../../store/atoms/preferencesAtom';
 import {
 	createCardId,
 	DEFAULT_CARDS_LAYOUT,
@@ -99,6 +100,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 	const { t } = useI18n();
 	const [layout, setLayout] = useCardsLayoutAtom();
 	const [slots, setSlots] = useCardsAdvancedSlotsAtom();
+	const [pageSize] = usePageSizeAtom();
 	const [slotDrafts, setSlotDrafts] = useState<Record<string, string>>({});
 	const [widthDraft, setWidthDraft] = useState(String(layout.cardWidthMm));
 	const [heightDraft, setHeightDraft] = useState(String(layout.cardHeightMm));
@@ -140,10 +142,13 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 	}, [slots]);
 
 	const page = useMemo(
-		() => computeCardsLayout(layout, slots),
-		[layout, slots]
+		() => computeCardsLayout(layout, slots, pageSize),
+		[layout, slots, pageSize]
 	);
-	const gutterfold = useMemo(() => resolveGutterfoldRows(layout), [layout]);
+	const gutterfold = useMemo(
+		() => resolveGutterfoldRows(layout, pageSize),
+		[layout, pageSize]
+	);
 	const distinctSizes = new Set(slots.map(slotSizeKey)).size;
 	const usesGridControls =
 		layout.layoutMode === 'grid' || layout.layoutMode === 'gutterfold';
@@ -163,6 +168,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 			marginMm: layout.marginMm,
 			gapXMm: layout.gapXMm,
 			gapYMm: layout.gapYMm,
+			pageSize,
 		});
 
 		if (
@@ -188,6 +194,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
 				gapYMm: prev.gapYMm,
+				pageSize,
 			});
 			return {
 				...prev,
@@ -208,6 +215,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 		layout.gapYMm,
 		layout.rows,
 		layout.cols,
+		pageSize,
 		setLayout,
 	]);
 
@@ -228,6 +236,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
 				gapYMm: prev.gapYMm,
+				pageSize,
 			});
 			return { ...next, rows: grid.rows, cols: grid.cols };
 		});
@@ -249,6 +258,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				marginMm: prev.marginMm,
 				gapXMm: next.gapXMm,
 				gapYMm: next.gapYMm,
+				pageSize,
 			});
 			return { ...next, rows: grid.rows, cols: grid.cols };
 		});
@@ -396,6 +406,7 @@ const CardSizePanel = ({ embedded = false }: { embedded?: boolean }) => {
 				marginMm: prev.marginMm,
 				gapXMm: prev.gapXMm,
 				gapYMm: prev.gapYMm,
+				pageSize,
 			});
 			return {
 				...prev,

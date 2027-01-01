@@ -24,6 +24,7 @@ import {
 	resolvedGridCounts,
 } from './computeCardsLayout';
 import { pairCardFaces, type PairedCardFace } from './pairCardFaces';
+import type { PageSize } from './pageSize';
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const ROW_EPS_MM = 0.5;
@@ -307,11 +308,12 @@ export const facesPerCardsPage = (
 
 const columnsForMirror = (
 	settings: CardsLayoutSettings,
-	slots: readonly CardSlotRect[]
+	slots: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
 ): number => {
 	if (settings.layoutMode === 'stacked') return 1;
 	if (settings.layoutMode === 'advanced') return inferSlotColumns(slots);
-	return Math.max(1, resolvedGridCounts(settings).cols);
+	return Math.max(1, resolvedGridCounts(settings, pageSize).cols);
 };
 
 const identityDraw = (slot: CardSlotRect): TransformedBackRect => ({
@@ -463,7 +465,8 @@ const faceSlice = (
 export const composeCardsSheets = (
 	deck: Parameters<typeof pairCardFaces>[0],
 	settings: CardsLayoutSettings,
-	advancedSlots?: readonly CardSlotRect[]
+	advancedSlots?: readonly CardSlotRect[],
+	pageSize: PageSize = 'A4'
 ): CardsSheetComposition => {
 	const paired = pairCardFaces(
 		deck,
@@ -473,7 +476,8 @@ export const composeCardsSheets = (
 	const layouts = computeCardsSheetLayouts(
 		settings,
 		paired.frontCount,
-		advancedSlots
+		advancedSlots,
+		pageSize
 	);
 	const first = layouts[0];
 	const perPage = first ? facesPerCardsPage(settings, first) : 0;
@@ -538,7 +542,7 @@ export const composeCardsSheets = (
 
 		if (!paired.usesBacks) return;
 
-		const cols = columnsForMirror(settings, page.slots);
+		const cols = columnsForMirror(settings, page.slots, pageSize);
 		const flip = normalizeDuplexFlip(settings.duplexFlip);
 		const mirrored =
 			flip === 'short-edge'
