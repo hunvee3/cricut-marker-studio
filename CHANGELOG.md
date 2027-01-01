@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Consistent top-right compact Generate button in Booklet & Markers workspaces ([#33](https://github.com/hunvee3/pnp-studio/pull/33)).
+
 ## 2027-01-01
 
 ### Added
