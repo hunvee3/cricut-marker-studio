@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Target DPI selection with `150`, `300` (default), and `600` DPI in Preferences, applied to Image Cutter and all PDF generation features.
 - Global Card Rotation (90° Increments): 0°/90°/180°/270° card rotation in Cards Size & Layout, persisted per project, applied to slot packing, duplex/gutterfold composition, previews, bleed strips, and PDF export ([#29](https://github.com/hunvee3/pnp-studio/pull/29)).
 
+### Changed
+
+- Consistent top-right compact Generate button in Booklet & Markers workspaces ([#33](https://github.com/hunvee3/pnp-studio/pull/33)).
+
 ### Removed
 
 - Removed the `staging` environment in favor of `develop` as the release candidate (RC) and isolated feature previews.
