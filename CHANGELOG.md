@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## 2027-01-02
+
+### Added
+
+- Optional Mercado Pago donation button in the footer, linking directly to `link.mercadopago.com.ar/hunvee3` ([#39](https://github.com/hunvee3/pnp-studio/pull/39)).
+
 ## 2027-01-01
 
 ### Added
