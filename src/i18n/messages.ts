@@ -454,7 +454,7 @@ export const en = {
 	cutterAddedToDeck: 'Added {count} fronts to the deck.',
 	cutterZipDownloaded: 'Downloaded image-cutter.zip.',
 	donateCta: 'Donate',
-	donateHint: 'Optional: support PNP Studio via Mercado Pago in Argentine pesos (ARS).',
+	donateHint: 'Support PNP Studio',
 	donateAria: 'Donate via Mercado Pago in Argentine pesos (ARS), opens in a new tab',
 } as const;
 
@@ -928,6 +928,6 @@ export const es: Record<MessageKey, string> = {
 	cutterAddedToDeck: 'Se añadieron {count} anversos al mazo.',
 	cutterZipDownloaded: 'Se descargó image-cutter.zip.',
 	donateCta: 'Donar',
-	donateHint: 'Opcional: apoyá a PNP Studio con Mercado Pago en pesos argentinos (ARS).',
+	donateHint: 'Apoyá a PNP Studio',
 	donateAria: 'Donar con Mercado Pago en pesos argentinos (ARS), se abre en una pestaña nueva',
 };
