@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Consistent top-right compact Generate button in Booklet & Markers workspaces ([#33](https://github.com/hunvee3/pnp-studio/pull/33)).
+- Modal backdrops enabled by default across all modals (except color-picker modals: Cards Print and Cut Marks) and top-right close button added to all modals ([#36](https://github.com/hunvee3/pnp-studio/pull/36)).
 
 ### Removed
 
