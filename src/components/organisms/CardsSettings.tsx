@@ -127,6 +127,7 @@ const CardsSettings = ({ actions }: { actions?: ReactNode }) => {
 				key={openTab ?? 'closed'}
 				open={openTab !== null}
 				onClose={() => setOpenTab(null)}
+				invisibleBackdrop={openTab === 'print' || openTab === 'marks'}
 				fullWidth
 				tone={openTab ? TAB_TONES[openTab] : accents.main}
 				maxWidth={openTab === 'size' || openTab === 'cutter' ? 'lg' : 'sm'}
