@@ -1,6 +1,6 @@
 import { atom, useAtom } from 'jotai';
 
-export type WorkspaceTab = 'markers' | 'booklet' | 'cards';
+export type WorkspaceTab = 'markers' | 'booklet' | 'cards' | 'board';
 
 export const activeTabAtom = atom<WorkspaceTab>('cards');
 export const useActiveTabAtom = () => useAtom(activeTabAtom);
