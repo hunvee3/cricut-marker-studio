@@ -75,6 +75,19 @@ import {
 	revokeCutterSession,
 	serializeCutterProject,
 } from './imageCutterProject';
+import { boardSettingsAtom, boardArtworkAtom } from '../store/atoms/boardAtom';
+import {
+	DEFAULT_BOARD_SETTINGS,
+	DEFAULT_BOARD_ARTWORK,
+} from '../board/defaults';
+import type { SerializedBoardProject } from './boardProject';
+import {
+	buildBoardProjectArchive,
+	parseBoardProject,
+	loadBoardArtworkFile,
+	restoreBoardProject,
+	revokeBoardArtwork,
+} from './boardProject';
 
 type Store = ReturnType<typeof createStore>;
 
@@ -124,6 +137,7 @@ export type ProjectFileV2 = {
 	settings: ProjectSettings;
 	cards?: SerializedCardsProject | null;
 	cutter?: CutterProjectState | null;
+	board?: SerializedBoardProject | null;
 };
 
 export type OpenedProject = {
@@ -142,6 +156,8 @@ export type OpenedProject = {
 	cardFiles: Map<string, File>;
 	cutter: CutterProjectState | null;
 	cutterEntries: Map<string, Uint8Array>;
+	board?: SerializedBoardProject | null;
+	boardEntries?: Map<string, Uint8Array>;
 };
 
 const num = (v: unknown, fallback: number): number =>
@@ -260,10 +276,15 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 		store.get(cardsAdvancedSlotsAtom)
 	);
 	const cutterSession = store.get(imageCutterAtom);
+	const boardArchive = await buildBoardProjectArchive(
+		store.get(boardSettingsAtom),
+		store.get(boardArtworkAtom)
+	);
 	const project = {
 		...buildProjectV2(store),
 		cards: cardsArchive.manifest,
 		cutter: serializeCutterProject(cutterSession),
+		board: boardArchive.manifest,
 	};
 	const entries = [
 		{
@@ -294,6 +315,7 @@ export const buildProjectBytes = async (store: Store): Promise<Uint8Array> => {
 	if (cutterEntry) {
 		entries.push({ name: cutterEntry.name, data: arrayBufferBytes(cutterEntry.data) });
 	}
+	entries.push(...boardArchive.entries);
 	return packCmsproj(entries);
 };
 
@@ -323,7 +345,7 @@ const parseV1 = (text: string): OpenedProject => {
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
 		activeTab:
-			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
+			o.activeTab === 'booklet' || o.activeTab === 'cards' || o.activeTab === 'board' ? o.activeTab : 'markers',
 		v1Documents: {
 			main: str(docs.main),
 			marker: str(docs.marker),
@@ -356,7 +378,7 @@ const parseV2Manifest = (text: string): ProjectFileV2 => {
 		name: str(o.name) ?? DEFAULT_PROJECT_NAME,
 		savedAt: str(o.savedAt) ?? '',
 		activeTab:
-			o.activeTab === 'booklet' || o.activeTab === 'cards' ? o.activeTab : 'markers',
+			o.activeTab === 'booklet' || o.activeTab === 'cards' || o.activeTab === 'board' ? o.activeTab : 'markers',
 		documents: {
 			main: docRef(docs.main),
 			marker: docRef(docs.marker),
@@ -365,6 +387,7 @@ const parseV2Manifest = (text: string): ProjectFileV2 => {
 		settings: parseSettings(s, false),
 		cards: parseCardsProject(o.cards),
 		cutter: parseCutterProject(o.cutter),
+		board: parseBoardProject(o.board),
 	};
 };
 
@@ -398,6 +421,8 @@ const openEmbeddedProject = (
 		return fileFromBytes(data, ref.fileName);
 	};
 
+	const board = manifest.board ?? null;
+	if (board) loadBoardArtworkFile(board, entries);
 	const cards = manifest.cards ?? null;
 	return {
 		kind: 'v2',
@@ -414,6 +439,8 @@ const openEmbeddedProject = (
 		cardFiles: cards ? loadCardImageFiles(cards, entries) : new Map(),
 		cutter: manifest.cutter ?? null,
 		cutterEntries: entries,
+		board,
+		boardEntries: entries,
 	};
 };
 
@@ -443,6 +470,7 @@ const revokeExisting = (store: Store) => {
 	if (booklet?.url) URL.revokeObjectURL(booklet.url);
 	revokeCardsProjectUrls(store.get(cardsDeckAtom), store.get(cardsLayoutAtom).sharedBack);
 	revokeCutterSession(store.get(imageCutterAtom));
+	revokeBoardArtwork(store.get(boardArtworkAtom));
 };
 
 const applyCardsState = (
@@ -476,6 +504,8 @@ export const resetWorkspace = (store: Store) => {
 	store.set(calibrationFlipAtom, DEFAULT_CALIBRATION_FLIP);
 	applyCardsState(store, defaultCardsProjectState());
 	store.set(imageCutterAtom, createDefaultCutterSession());
+	store.set(boardSettingsAtom, { ...DEFAULT_BOARD_SETTINGS });
+	store.set(boardArtworkAtom, DEFAULT_BOARD_ARTWORK);
 	store.set(activeTabAtom, 'cards');
 	store.set(projectMetaAtom, { name: untitledProjectName(), path: null });
 	resetPreviewSession(store);
@@ -600,6 +630,9 @@ export const applyProject = async (
 		imageCutterAtom,
 		await restoreCutterSession(opened.cutter, opened.cutterEntries, store.get(targetDpiAtom))
 	);
+	const restoredBoard = restoreBoardProject(opened.board, opened.boardEntries ?? new Map());
+	store.set(boardSettingsAtom, restoredBoard.settings);
+	store.set(boardArtworkAtom, restoredBoard.artwork);
 	store.set(activeTabAtom, opened.activeTab);
 	store.set(projectMetaAtom, { name: opened.name, path: projectPath });
 	store.set(mainOpacityAtom, opened.settings.mainOpacity);
