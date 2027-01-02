@@ -453,6 +453,9 @@ export const en = {
 	cutterCutDone: 'Cut {count} pieces.',
 	cutterAddedToDeck: 'Added {count} fronts to the deck.',
 	cutterZipDownloaded: 'Downloaded image-cutter.zip.',
+	donateCta: 'Donate',
+	donateHint: 'Support PNP Studio',
+	donateAria: 'Donate via Mercado Pago in Argentine pesos (ARS), opens in a new tab',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -924,4 +927,7 @@ export const es: Record<MessageKey, string> = {
 	cutterCutDone: 'Se cortaron {count} piezas.',
 	cutterAddedToDeck: 'Se añadieron {count} anversos al mazo.',
 	cutterZipDownloaded: 'Se descargó image-cutter.zip.',
+	donateCta: 'Donar',
+	donateHint: 'Apoyá a PNP Studio',
+	donateAria: 'Donar con Mercado Pago en pesos argentinos (ARS), se abre en una pestaña nueva',
 };

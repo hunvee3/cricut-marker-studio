@@ -3,6 +3,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { Box, Button, CssBaseline, Switch, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
+import FavoriteBorder from '@mui/icons-material/FavoriteBorder';
 import { useEffect, useMemo, useState } from 'react';
 import logo from './assets/pnp-studio-logo.svg';
 import { useI18n } from './i18n/useI18n';
@@ -40,6 +41,8 @@ function App() {
 			<Box
 				sx={{
 					minHeight: '100vh',
+					display: 'flex',
+					flexDirection: 'column',
 					background: `
 						radial-gradient(1200px 480px at 8% -10%, var(--page-wash-a), transparent 55%),
 						radial-gradient(900px 420px at 92% 0%, var(--page-wash-b), transparent 50%),
@@ -197,8 +200,11 @@ function App() {
 					</Tabs>
 				</Box>
 				<Box
+					component="main"
 					sx={{
 						p: { xs: 1.25, sm: 2, md: 3 },
+						flex: 1,
+						minWidth: 0,
 						pb: { xs: 2, md: 3 },
 						maxWidth: tab === 'cards' ? 1360 : 1180,
 						width: '100%',
@@ -213,6 +219,10 @@ function App() {
 					) : (
 						<MarkersWorkspace />
 					)}
+				</Box>
+				<Box component="footer" sx={{ flexShrink: 0, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 1, px: { xs: 1.5, md: 4 }, pt: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', bgcolor: 'var(--header-bg)', '@media print': { display: 'none' } }}>
+					<Typography id="donate-hint" variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{t('donateHint')}</Typography>
+					<Button component="a" href="https://link.mercadopago.com.ar/hunvee3" target="_blank" rel="noopener noreferrer" variant="outlined" color="primary" startIcon={<FavoriteBorder fontSize="small" />} aria-label={t('donateAria')} aria-describedby="donate-hint" sx={{ maxWidth: '100%', flexShrink: 0 }}>{t('donateCta')}</Button>
 				</Box>
 			</Box>
 		</ThemeProvider>
