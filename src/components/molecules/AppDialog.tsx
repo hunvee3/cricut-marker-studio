@@ -1,4 +1,4 @@
-import { Dialog, type DialogProps } from '@mui/material';
+import { Dialog, type DialogProps, IconButton } from '@mui/material';
 import {
 	useEffect,
 	useRef,
@@ -6,9 +6,12 @@ import {
 	type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { accents, cardSurfaceSx, type AccentTone } from '../../theme/accents';
+import CloseIcon from '@mui/icons-material/Close';
+import { useI18n } from '../../i18n/useI18n';
 
 type AppDialogProps = DialogProps & {
 	tone?: AccentTone;
+	invisibleBackdrop?: boolean;
 };
 
 const KEEP_VISIBLE_PX = 56;
@@ -74,8 +77,9 @@ const invisibleBackdropSlot = (
 };
 
 /**
- * Draggable window with a transparent backdrop. The page stays visible for
- * colour sampling, and a click outside still closes through MUI's backdrop.
+ * Draggable window with a transparent backdrop for color sampling.
+ * Default visible backdrop shows normally. Optional invisibleBackdrop prop keeps the existing transparent backdrop so color pickers can inspect/sample the canvas.
+ * Clicking outside still closes through MUI's backdrop.
  */
 const AppDialog = ({
 	open,
@@ -83,8 +87,11 @@ const AppDialog = ({
 	slotProps,
 	children,
 	tone = accents.main,
+	invisibleBackdrop = false,
+	onClose,
 	...props
 }: AppDialogProps) => {
+	const { t } = useI18n();
 	const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
 	const offsetRef = useRef(offset);
 	const dragRef = useRef<DragSession | null>(null);
@@ -148,8 +155,9 @@ const AppDialog = ({
 		<Dialog
 			{...props}
 			open={open}
+			onClose={onClose}
 			disableEnforceFocus
-			slotProps={invisibleBackdropSlot(slotProps)}
+			slotProps={invisibleBackdrop ? invisibleBackdropSlot(slotProps) : slotProps}
 			PaperProps={{
 				...PaperProps,
 				onPointerDown: handlePaperPointerDown,
@@ -172,12 +180,23 @@ const AppDialog = ({
 							cursor: 'move',
 							userSelect: 'none',
 							touchAction: 'none',
+							...(onClose ? { pr: 7 } : {}),
 						},
 					},
 					PaperProps?.sx
 				),
 			}}
 		>
+			{onClose && (
+				<IconButton
+					type="button"
+					aria-label={t('close')}
+					onClick={(e) => onClose(e, 'escapeKeyDown')}
+					sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1, color: 'text.secondary' }}
+				>
+					<CloseIcon />
+				</IconButton>
+			)}
 			{children}
 		</Dialog>
 	);
